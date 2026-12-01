@@ -271,9 +271,10 @@ class TestAgentContainerInjection(unittest.TestCase):
         content = _read("../../agent-container/server.py")
         self.assertIn("def _sync_mcp_servers_config", content)
         self.assertIn("CONFIG#mcp-servers", content)
-        # Verifies dual schema: canonical OpenClaw 2026.3.24 (mcp.servers) and legacy (mcpServers)
+        # Verifies canonical OpenClaw schema (mcp.servers only, legacy mcpServers removed)
         self.assertIn('oc["mcp"]["servers"] = active_servers', content)
-        self.assertIn('oc["mcpServers"] = active_servers', content)
+        # Legacy mcpServers key removed per OpenClaw 2026.10.4+ schema
+        self.assertNotIn('oc["mcpServers"] = active_servers', content)
         # Packages and commands
         self.assertIn("@modelcontextprotocol/server-github@2025.4.8", content)
         self.assertIn("@azure-devops/mcp@2.10.0", content)
@@ -380,16 +381,11 @@ class TestAgentContainerInjection(unittest.TestCase):
             with open(tmp_path) as f:
                 saved = json.load(f)
 
-            # Assert canonical OpenClaw 2026.3.24 schema
+            # Assert canonical OpenClaw schema
             self.assertIn("mcp", saved)
             self.assertIn("servers", saved["mcp"])
             self.assertIn("github", saved["mcp"]["servers"])
             self.assertIn("azure-devops", saved["mcp"]["servers"])
-
-            # Assert legacy mcpServers schema
-            self.assertIn("mcpServers", saved)
-            self.assertIn("github", saved["mcpServers"])
-            self.assertIn("azure-devops", saved["mcpServers"])
 
             # Check GitHub configuration
             gh = saved["mcp"]["servers"]["github"]
