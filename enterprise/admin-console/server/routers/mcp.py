@@ -4,7 +4,12 @@ MCP Connections — Validate & record GitHub / ADO / Jira MCP server bindings.
 Credentials are kept in AWS Secrets Manager under openclaw/mcp/*.
 The admin console validates secret existence and records bindings in DynamoDB.
 At container start / reload, agent containers read bindings and resolve tokens
-directly into their OpenClaw configuration (mcpServers).
+directly into their OpenClaw configuration (mcp.servers).
+
+SECURITY: GitHub, Azure DevOps, and Jira tokens in openclaw/mcp/* are readable by
+all agent container roles (including restricted-tier always-on roles), since MCP
+secrets are shared org-wide and injected at container startup. Organizations should
+treat MCP tokens as shared organizational credentials with appropriate access controls.
 
 Endpoints: /api/v1/mcp/*
 """
