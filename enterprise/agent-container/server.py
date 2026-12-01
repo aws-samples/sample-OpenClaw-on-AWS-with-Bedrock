@@ -290,8 +290,8 @@ def _write_usage_to_dynamodb(tenant_id: str, base_id: str, usage: dict, model: s
 
 def _sync_mcp_servers_config(oc_config_path: str = None) -> None:
     """Read CONFIG#mcp-servers from DynamoDB, resolve credentials from AWS Secrets Manager
-    inside the agent container, and inject into openclaw.json under both 'mcp.servers' (canonical
-    OpenClaw 2026.3.24 schema) and 'mcpServers' (legacy/tooling compatibility)."""
+    inside the agent container, and inject into openclaw.json under 'mcp.servers' (OpenClaw schema).
+    Validates MCP server structure before injection."""
     try:
         import boto3 as _b3_mcp
         import shutil
@@ -413,21 +413,41 @@ def _sync_mcp_servers_config(oc_config_path: str = None) -> None:
             except Exception:
                 pass
 
+        def _validate_mcp_server_structure(servers: dict) -> bool:
+            """Validate that MCP server structure matches OpenClaw schema requirements.
+            Each server must have 'command', 'args', and 'env' keys."""
+            for name, config in servers.items():
+                if not isinstance(config, dict):
+                    logger.warning("MCP server %s: config is not a dict", name)
+                    return False
+                required = {"command", "args", "env"}
+                if not required.issubset(config.keys()):
+                    logger.warning("MCP server %s: missing required keys %s", name, required - config.keys())
+                    return False
+                if not isinstance(config.get("args"), list):
+                    logger.warning("MCP server %s: args must be a list", name)
+                    return False
+                if not isinstance(config.get("env"), dict):
+                    logger.warning("MCP server %s: env must be a dict", name)
+                    return False
+            return True
+
         for target_path in target_paths:
             try:
                 with open(target_path) as f:
                     oc = json.load(f)
                 if active_servers:
+                    if not _validate_mcp_server_structure(active_servers):
+                        logger.error("MCP server structure validation failed; skipping injection")
+                        continue
                     if "mcp" not in oc or not isinstance(oc["mcp"], dict):
                         oc["mcp"] = {}
                     oc["mcp"]["servers"] = active_servers
-                    oc["mcpServers"] = active_servers
                 else:
                     if "mcp" in oc and isinstance(oc["mcp"], dict):
                         oc["mcp"].pop("servers", None)
                         if not oc["mcp"]:
                             oc.pop("mcp", None)
-                    oc.pop("mcpServers", None)
                 with open(target_path, "w") as f:
                     json.dump(oc, f, indent=2)
                 logger.info("Updated MCP servers in %s (active: %s)", target_path, list(active_servers.keys()))
