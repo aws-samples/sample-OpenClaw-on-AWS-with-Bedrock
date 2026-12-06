@@ -139,12 +139,14 @@ def get_positions(authorization: str = Header(default="")):
 
 
 @router.post("/positions")
-def create_position(body: dict):
+def create_position(body: dict, authorization: str = Header(default="")):
+    require_role(authorization, roles=["admin"])
     return db.create_position(body)
 
 
 @router.put("/positions/{pos_id}")
-def update_position(pos_id: str, body: dict):
+def update_position(pos_id: str, body: dict, authorization: str = Header(default="")):
+    require_role(authorization, roles=["admin"])
     body.pop("id", None)
     result = db.update_position(pos_id, body)
     if result:
@@ -183,12 +185,14 @@ def get_employees(authorization: str = Header(default="")):
 
 
 @router.post("/employees")
-def create_employee(body: dict):
+def create_employee(body: dict, authorization: str = Header(default="")):
     """Create or update an employee. Auto-provisions agent + bindings if
     the employee has a positionId but no agentId (new hire flow).
 
     Email is optional but,if provided,必须合法且在组织内唯一(用于 SSO 登录匹配)。
     """
+    require_role(authorization, roles=["admin"])
+    body.pop("passwordHash", None)
     _validate_email_field(body, exclude_emp_id=None)
     body.setdefault("mustChangePassword", True)
     result = db.create_employee(body)
