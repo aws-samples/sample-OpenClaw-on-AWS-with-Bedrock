@@ -24,9 +24,9 @@ RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
     && apt-get install -y nodejs && rm -rf /var/lib/apt/lists/*
 
 # Install OpenClaw, ClawHub CLI, and MCP servers globally via npm
-# Pin the openclaw npm package to latest stable (2026.6.34).
+# Pin the openclaw npm package to 2026.3.24 for stability; will update when #173 (2026.10.4) is merged.
 # Preinstall MCP servers to prevent unpinned downloads at runtime in egress-restricted environments.
-RUN npm install -g openclaw@latest clawhub@latest @azure-devops/mcp@2.10.0 @modelcontextprotocol/server-github@2025.4.8
+RUN npm install -g openclaw@2026.3.24 clawhub@latest @azure-devops/mcp@2.10.0 @modelcontextprotocol/server-github@2025.4.8
 
 # Install enterprise built-in skills (Layer 1)
 # These are available to all tenants with zero cold-start overhead.
