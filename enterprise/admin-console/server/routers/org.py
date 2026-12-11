@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, Header
 
 import db
+import s3ops
 from shared import (
     require_auth, require_role, get_dept_scope,
     ssm_client, STACK_NAME, GATEWAY_REGION,
@@ -294,8 +295,8 @@ def delete_employee(emp_id: str, force: bool = False, authorization: str = Heade
                     pass
                 # Delete EFS workspace directory
                 import shutil as _shutil
-                efs_path = f"/mnt/efs/{emp_id}"
-                if os.path.isdir(efs_path):
+                efs_path = s3ops.efs_employee_dir(emp_id)
+                if efs_path and os.path.isdir(efs_path):
                     _shutil.rmtree(efs_path, ignore_errors=True)
                 # Delete SSM endpoint + gateway-token
                 try:
