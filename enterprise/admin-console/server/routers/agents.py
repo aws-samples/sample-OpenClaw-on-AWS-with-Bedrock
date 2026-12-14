@@ -1068,7 +1068,10 @@ def get_workspace_files(emp_id: str, agent_type: str = "serverless",
 
     if agent_type == "always-on":
         # Read from EFS (mounted on EC2 at /mnt/efs)
-        efs_path = f"/mnt/efs/{emp_id}/workspace"
+        emp_dir = s3ops.efs_employee_dir(emp_id)
+        if emp_dir is None:
+            raise HTTPException(400, "Invalid employee ID")
+        efs_path = os.path.join(emp_dir, "workspace")
         if not os.path.isdir(efs_path):
             return {"files": [], "source": "efs", "error": "EFS workspace not found"}
         files = []

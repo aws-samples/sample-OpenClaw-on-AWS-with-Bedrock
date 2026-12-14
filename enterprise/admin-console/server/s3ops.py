@@ -21,6 +21,24 @@ _bucket = None
 # edits to an always-on employee's personal workspace must go to EFS to be visible
 # to the running container (and vice versa). Shared layers (_shared/...) stay on S3.
 EFS_ROOT = os.environ.get("EFS_ROOT", "/mnt/efs")
+
+
+def efs_employee_dir(emp_id: str) -> Optional[str]:
+    """Return EFS_ROOT/<emp_id> for a well-formed employee ID, else None.
+
+    emp_id often comes from a URL path parameter, so a value such as ".." or "."
+    must never reach os.path / shutil calls. Accept one "emp-..." segment only and
+    confirm the resolved path is a child of EFS_ROOT.
+    """
+    if not re.fullmatch(r"emp-[A-Za-z0-9_-]+", emp_id or ""):
+        return None
+    root = os.path.realpath(EFS_ROOT)
+    path = os.path.realpath(os.path.join(root, emp_id))
+    if not path.startswith(root + os.sep):
+        return None
+    return path
+
+
 _always_on_cache: dict = {}   # emp_id -> bool, short-lived
 _always_on_cache_ts: dict = {}
 

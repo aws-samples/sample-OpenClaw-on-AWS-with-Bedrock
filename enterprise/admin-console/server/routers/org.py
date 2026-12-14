@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, Header
 
 import db
+import s3ops
 from shared import (
     require_auth, require_role, get_dept_scope,
     ssm_client, STACK_NAME, GATEWAY_REGION,
@@ -139,12 +140,14 @@ def get_positions(authorization: str = Header(default="")):
 
 
 @router.post("/positions")
-def create_position(body: dict):
+def create_position(body: dict, authorization: str = Header(default="")):
+    require_role(authorization, roles=["admin"])
     return db.create_position(body)
 
 
 @router.put("/positions/{pos_id}")
-def update_position(pos_id: str, body: dict):
+def update_position(pos_id: str, body: dict, authorization: str = Header(default="")):
+    require_role(authorization, roles=["admin"])
     body.pop("id", None)
     result = db.update_position(pos_id, body)
     if result:
@@ -183,12 +186,14 @@ def get_employees(authorization: str = Header(default="")):
 
 
 @router.post("/employees")
-def create_employee(body: dict):
+def create_employee(body: dict, authorization: str = Header(default="")):
     """Create or update an employee. Auto-provisions agent + bindings if
     the employee has a positionId but no agentId (new hire flow).
 
     Email is optional but,if provided,必须合法且在组织内唯一(用于 SSO 登录匹配)。
     """
+    require_role(authorization, roles=["admin"])
+    body.pop("passwordHash", None)
     _validate_email_field(body, exclude_emp_id=None)
     body.setdefault("mustChangePassword", True)
     result = db.create_employee(body)
@@ -290,8 +295,8 @@ def delete_employee(emp_id: str, force: bool = False, authorization: str = Heade
                     pass
                 # Delete EFS workspace directory
                 import shutil as _shutil
-                efs_path = f"/mnt/efs/{emp_id}"
-                if os.path.isdir(efs_path):
+                efs_path = s3ops.efs_employee_dir(emp_id)
+                if efs_path and os.path.isdir(efs_path):
                     _shutil.rmtree(efs_path, ignore_errors=True)
                 # Delete SSM endpoint + gateway-token
                 try:
