@@ -79,7 +79,7 @@ Parameters:
 
   OpenClawVersion:
     Type: String
-    Default: "2026.6.34"
+    Default: "2026.11.33"
     AllowedValues:
       - "2026.3.24"
       - "2026.4.5"
@@ -88,9 +88,11 @@ Parameters:
       - "2026.6.9"
       - "2026.6.34"
       - "2026.7.1"
+      - "2026.11.33"
+      - "2026.12.12"
       - "extended-stable"
       - "latest"
-    Description: "OpenClaw version. Default 2026.6.34 tracks OpenClaw's 'extended-stable' channel (the maintained production line). Use the 'extended-stable' dist-tag to auto-follow that channel, or '2026.7.1' for the latest release. 2026.3.24 (no model approval, WeChat compatible); 2026.4.5+ (auto-discovery, embeddings). Avoid 'latest' in production — prefer a pinned version or 'extended-stable'."
+    Description: "OpenClaw version. Default 2026.11.33 tracks OpenClaw's 'extended-stable' channel (the maintained production line). Use the 'extended-stable' dist-tag to auto-follow that channel, or '2026.12.12' for the latest release. 2026.3.24 (no model approval, WeChat compatible); 2026.4.5+ (auto-discovery, embeddings); 2026.9.3+ requires Node 24.16+, which this template installs. Avoid 'latest' in production — prefer a pinned version or 'extended-stable'."
 
   EnableMonitoring:
     Type: String
@@ -1113,9 +1115,11 @@ Resources:
                   # NVM/fnm/asdf etc. is flagged "gateway-runtime-node-version-manager" and the
                   # updater migrates it on upgrade, which breaks the systemd unit ("Unit file
                   # not found"). A system Node at /usr/bin/node avoids that migration entirely.
-                  echo "[5/9] Installing Node.js 22 LTS (system, via NodeSource)..."
+                  # OpenClaw 2026.9.3+ requires Node >=24.16.0 (Node 22 is no longer supported);
+                  # Node 24 also satisfies every older version in OpenClawVersion (>=22.14.0).
+                  echo "[5/9] Installing Node.js 24 LTS (system, via NodeSource)..."
                   for i in 1 2 3; do
-                    curl -fsSL https://deb.nodesource.com/setup_22.x -o /tmp/nodesource_setup.sh && break
+                    curl -fsSL https://deb.nodesource.com/setup_24.x -o /tmp/nodesource_setup.sh && break
                     echo "NodeSource download attempt $i failed, retrying in 5s..."
                     sleep 5
                   done
@@ -1129,15 +1133,17 @@ Resources:
                   ARCH=$(uname -m)
                   # 2026.3.24 on ARM64: use --ignore-scripts (avoids native build issues)
                   # 2026.4.5+: must NOT use --ignore-scripts (needs native modules like @buape/carbon)
-                  IGNORE_FLAG=""
+                  # npm 11.16+ (bundled with Node 24) only runs install scripts for packages named
+                  # in --allow-scripts; OpenClaw's install guide uses --allow-scripts=openclaw.
+                  SCRIPT_FLAG="--allow-scripts=openclaw"
                   if [ "$ARCH" = "aarch64" ] && [ "$OPENCLAW_VERSION" = "2026.3.24" ]; then
-                    IGNORE_FLAG="--ignore-scripts"
+                    SCRIPT_FLAG="--ignore-scripts"
                     echo "ARM64 + 3.24: installing with --ignore-scripts"
                   fi
                   # Global install goes to system path (/usr/lib/node_modules) — runs as root (UserData)
-                  npm install -g openclaw@$OPENCLAW_VERSION --timeout=300000 $IGNORE_FLAG || {
+                  npm install -g openclaw@$OPENCLAW_VERSION --timeout=300000 $SCRIPT_FLAG || {
                     npm cache clean --force
-                    npm install -g openclaw@$OPENCLAW_VERSION --timeout=300000 $IGNORE_FLAG
+                    npm install -g openclaw@$OPENCLAW_VERSION --timeout=300000 $SCRIPT_FLAG
                   }
 
                   # Create openclaw wrapper (system node + system global openclaw)
@@ -1239,6 +1245,16 @@ Resources:
                   sed -i "s/GATEWAY_TOKEN_PLACEHOLDER/$GATEWAY_TOKEN/g" "$STATE_DIR/openclaw.json"
                   sed -i "s|MODEL_ID_PLACEHOLDER|${OpenClawModel}|g" "$STATE_DIR/openclaw.json"
                   sed -i "s|\"ALLOWED_ORIGINS_PLACEHOLDER\"|$ALLOWED_ORIGINS|g" "$STATE_DIR/openclaw.json"
+
+                  # Repair config and plugins for the installed version BEFORE the gateway starts.
+                  # Newer releases ship the Bedrock provider as the separate
+                  # @openclaw/amazon-bedrock-provider plugin and moved agents.defaults.memorySearch
+                  # to memory.search (2026.11.33 and 2026.12.x reject the old key). doctor --fix installs the
+                  # configured plugin and migrates the keys for whichever version was installed.
+                  sudo -H -u ubuntu OPENCLAW_STATE_DIR="$STATE_DIR" bash -c '
+                  export HOME=/home/ubuntu
+                  openclaw doctor --fix < /dev/null || echo "openclaw doctor --fix reported warnings"
+                  '
 
                   # Install and start gateway
                   for i in $(seq 1 15); do

@@ -69,10 +69,10 @@ The EC2 UserData script installs and configures:
 2. AWS CLI v2
 3. SSM Agent
 4. Docker engine
-5. Node.js 22 via NVM (with retry logic)
-6. OpenClaw npm package (global install with retry logic)
+5. Node.js 24 LTS, system install via NodeSource (with retry logic; OpenClaw 2026.9.3+ requires Node 24.16+)
+6. OpenClaw npm package (global install with retry logic; default `OpenClawVersion` 2026.11.33, the current `extended-stable` release)
 7. AWS region detection and configuration
-8. OpenClaw config (`~/.openclaw/openclaw.json`) with generated gateway token
+8. OpenClaw config (`~/.openclaw/openclaw.json`) with generated gateway token, then `openclaw doctor --fix` to migrate keys and install the Bedrock provider plugin for the installed version
 9. systemd user service registration
 
 ## Supported Models

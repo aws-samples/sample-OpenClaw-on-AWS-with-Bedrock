@@ -502,10 +502,10 @@ Resources:
           export NVM_DIR="$HOME/.nvm"
           [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
           
-          # Install Node.js 22
-          nvm install 22
-          nvm use 22
-          nvm alias default 22
+          # Install Node.js 24 (OpenClaw 2026.9.3+ requires Node >=24.16.0)
+          nvm install 24
+          nvm use 24
+          nvm alias default 24
           
           # Install OpenClaw
           # arm64 (Apple Silicon) has no prebuilt @discordjs/opus binary, use --ignore-scripts
@@ -519,10 +519,11 @@ Resources:
               npm install -g openclaw@latest --timeout=300000 --ignore-scripts
             }
           else
-            npm install -g openclaw@latest --timeout=300000 || {
+            # npm 11.16+ (Node 24) runs install scripts only for packages in --allow-scripts
+            npm install -g openclaw@latest --timeout=300000 --allow-scripts=openclaw || {
               echo "OpenClaw installation failed, retrying..."
               npm cache clean --force
-              npm install -g openclaw@latest --timeout=300000
+              npm install -g openclaw@latest --timeout=300000 --allow-scripts=openclaw
             }
           fi
           
@@ -616,6 +617,17 @@ Resources:
           sed -i '' "s/GATEWAY_TOKEN_PLACEHOLDER/$GATEWAY_TOKEN/g" $USER_HOME/.openclaw/openclaw.json
           sed -i '' "s/REGION_PLACEHOLDER/$AWS_REGION/g" $USER_HOME/.openclaw/openclaw.json
           sed -i '' "s|MODEL_ID_PLACEHOLDER|${OpenClawModel}|g" $USER_HOME/.openclaw/openclaw.json
+          
+          # Repair config and plugins for the installed version BEFORE the gateway starts.
+          # 2026.12.x rejects gateway.controlUi.allowInsecureAuth and ships the Bedrock
+          # provider as the separate @openclaw/amazon-bedrock-provider plugin; doctor --fix
+          # migrates the config and installs configured plugins for the installed version.
+          sudo -u $CURRENT_USER bash << 'DOCTORSCRIPT'
+          export HOME=/Users/ec2-user
+          export NVM_DIR="$HOME/.nvm"
+          [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+          openclaw doctor --fix < /dev/null || echo "openclaw doctor --fix reported warnings"
+          DOCTORSCRIPT
           
           # Install and start OpenClaw gateway using launchd (macOS native)
           echo "[8/9] Installing OpenClaw gateway service..."

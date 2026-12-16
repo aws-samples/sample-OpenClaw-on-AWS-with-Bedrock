@@ -216,7 +216,7 @@ Switch models with one CloudFormation parameter — no code changes:
 - `openclaw doctor --fix` post-install validation
 - systemd memory limits (graceful restart before OOM at 80% memory)
 - Internet Gateway access (direct outbound connectivity, no NAT Gateway cost)
-- Node.js 22.22.0 pinned (prevents breakage from bad releases)
+- Node.js 24 LTS, system install via NodeSource (OpenClaw 2026.9.3+ requires Node 24.16+)
 - S3 Gateway VPC Endpoint (free, no hourly charge)
 
 **Pricing notes:**
@@ -287,7 +287,7 @@ Switch models with one CloudFormation parameter — no code changes:
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `OpenClawModel` | `global.amazon.nova-2-lite-v1:0` | Bedrock model ID - Nova 2 Lite offers best price-performance for everyday tasks. 10 models available: Nova 2 Lite, Claude Sonnet 4.5, Nova Pro, Claude Opus 4.6, Claude Opus 4.5, Claude Haiku 4.5, Claude Sonnet 4, DeepSeek R1, Llama 3.3 70B, Kimi K2.5 |
-| `OpenClawVersion` | `2026.4.27` | OpenClaw version. `2026.3.24` (no model approval needed, WeChat compatible), `2026.4.5` / `2026.4.10` / `2026.4.27` (auto-discovery, embeddings), or `latest` (not recommended for production) |
+| `OpenClawVersion` | `2026.11.33` | OpenClaw version. Default is the current `extended-stable` release. `2026.3.24` (no model approval needed, WeChat compatible), `2026.4.5`+ (auto-discovery, embeddings), `2026.12.12` (latest release), `extended-stable` (follow that channel), or `latest` (not recommended for production) |
 | `InstanceType` | `c7g.large` | EC2 instance type. Graviton (ARM) recommended. **c7g = compute-optimized** (recommended, 2 vCPU for Node.js + Docker sandbox), **r7g/r6g = memory-optimized** (plugins, embeddings), **t4g = burstable** (cost-optimized). 14 ARM + 7 x86 instance types available |
 | `CreateVPCEndpoints` | `false` | Create VPC endpoints for private network access (**~$88/mo** for 6 interface endpoints across 2 AZs: Bedrock Runtime, Bedrock Mantle (conditional on region), SSM, SSM Messages, EC2 Messages, CloudWatch Logs. Each endpoint: **$0.01/hour/AZ × 2 AZs × 730 hours = $14.60/mo**. Plus data processing charges. S3 Gateway endpoint free). **Default OFF to minimize cost**. Traffic goes via Internet Gateway to AWS public HTTPS endpoints instead (TLS encrypted, no security downside for most use cases). Enable only if compliance requires private network routing (adds **~$88/mo**). |
 | `EnableMonitoring` | `true` | Enable CloudWatch monitoring, EC2 auto-recovery + reboot alarms, metrics (memory, disk, swap), and log shipping (~$4/mo). **Recommended ON** for production |
