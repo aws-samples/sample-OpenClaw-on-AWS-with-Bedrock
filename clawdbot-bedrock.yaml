@@ -250,7 +250,7 @@ Resources:
     DependsOn: OpenClawInstance
     Properties:
       Handle: !Ref OpenClawWaitHandle
-      Timeout: '1200'
+      Timeout: '1800'
       Count: 1
 
   # ==================== VPC and Network ====================
@@ -1352,6 +1352,29 @@ Resources:
                   cp /opt/openclaw/ssm-portforward.sh /home/ubuntu/ssm-portforward.sh
                   chown ubuntu:ubuntu /home/ubuntu/ssm-portforward.sh
 
+                  # Run openclaw doctor post-install, BEFORE signaling CloudFormation.
+                  # doctor --fix stops a running gateway while it repairs shared state and
+                  # restarts it afterwards (about 3 minutes on 2026.11.33). Running it after
+                  # the signal left the gateway down for minutes after CREATE_COMPLETE.
+                  echo "[8.8/9] Running openclaw doctor..."
+                  sudo -H -u ubuntu XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus bash -c '
+                  export HOME=/home/ubuntu
+                  openclaw doctor --fix 2>&1 || echo "openclaw doctor completed with warnings"
+                  '
+
+                  # Wait until the gateway serves again. gateway start leaves a running gateway
+                  # alone and waits for its health and readiness checks (up to 5 minutes), or
+                  # starts it if doctor left it stopped.
+                  echo "[8.9/9] Waiting for gateway readiness..."
+                  sudo -H -u ubuntu XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus OPENCLAW_STATE_DIR="$STATE_DIR" bash -c '
+                  export HOME=/home/ubuntu
+                  openclaw gateway start < /dev/null || echo "WARNING: gateway readiness not confirmed"
+                  '
+                  for i in $(seq 1 30); do
+                    ss -tlnp 2>/dev/null | grep -q ':18789' && break
+                    sleep 2
+                  done
+
                   # Signal CloudFormation
                   echo "[9/9] Signaling CloudFormation..."
                   echo "SUCCESS" > "$STATE_DIR/setup_status.txt"
@@ -1406,13 +1429,6 @@ Resources:
                   # Mask packagekit-offline-update.service to close the
                   # secondary reboot path (template doesn't use packagekit).
                   systemctl mask packagekit-offline-update.service 2>/dev/null || true
-
-                  # Run openclaw doctor post-install
-                  echo "[post] Running openclaw doctor..."
-                  sudo -H -u ubuntu XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus bash -c '
-                  export HOME=/home/ubuntu
-                  openclaw doctor --fix 2>&1 || echo "openclaw doctor completed with warnings"
-                  '
 
                   # Install health check cron
                   echo "[post] Installing health check..."
