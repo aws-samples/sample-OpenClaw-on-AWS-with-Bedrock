@@ -831,6 +831,7 @@ def get_sso_config(authorization: str = Header(default="")):
         "autoCreateEnabled": bool(cfg.get("autoCreateEnabled", True)),
         "defaultPositionId": cfg.get("defaultPositionId", ""),
         "defaultRole": cfg.get("defaultRole", "employee"),
+        "portalUrl": cfg.get("portalUrl", ""),
         "updatedAt": cfg.get("updatedAt", ""),
         "updatedBy": cfg.get("updatedBy", ""),
     }
@@ -857,6 +858,17 @@ def update_sso_config(body: dict, authorization: str = Header(default="")):
     # 读现有配置 (用于保留 clientSecret 的情况)
     existing = db.get_config("sso") or {}
     existing_secret = existing.get("clientSecret", "")
+
+    # portalUrl: 浏览器访问 Portal 用的公网地址,SSO 的 redirect_uri 用它。
+    # 请求里没带这个字段(旧前端)就保留现有值,带了空串表示清除。
+    if "portalUrl" in body:
+        from routers.auth_sso import portal_origin
+        portal_url_input = (body.get("portalUrl") or "").strip()
+        portal_url = portal_origin(portal_url_input)
+        if portal_url_input and not portal_url:
+            raise HTTPException(400, "portalUrl must be an https origin such as https://portal.example.com (http only for localhost)")
+    else:
+        portal_url = existing.get("portalUrl", "")
 
     # clientSecret 保留策略: 空串或 '***' → 保留旧值(存量不丢);否则采用新值
     if not client_secret_input or client_secret_input == "***":
@@ -891,6 +903,7 @@ def update_sso_config(body: dict, authorization: str = Header(default="")):
         "autoCreateEnabled": auto_create_enabled,
         "defaultPositionId": default_position_id,
         "defaultRole": default_role,
+        "portalUrl": portal_url,
         "updatedAt": datetime.now(timezone.utc).isoformat(),
         "updatedBy": user.employee_id,
     }

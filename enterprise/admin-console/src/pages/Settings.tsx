@@ -546,7 +546,7 @@ function SystemTab() {
 function SsoTab() {
   const [cfg, setCfg] = useState<any>({
     enabled: false, issuer: '', clientId: '', clientSecret: '',
-    scopes: 'openid profile email',
+    scopes: 'openid profile email', portalUrl: '',
     autoCreateEnabled: true, defaultPositionId: '', defaultRole: 'employee',
   });
   const [testResult, setTestResult] = useState<{ ok: boolean; detail: string } | null>(null);
@@ -614,8 +614,9 @@ function SsoTab() {
     }
   };
 
-  const callbackUrl = `${window.location.origin}/api/v1/auth/sso/callback`;
-  const initiateUrl = `${window.location.origin}/login?sso=idp`;
+  const portalOrigin = (cfg.portalUrl || '').trim().replace(/\/+$/, '') || window.location.origin;
+  const callbackUrl = `${portalOrigin}/api/v1/auth/sso/callback`;
+  const initiateUrl = `${portalOrigin}/login?sso=idp`;
 
   return (
     <div className="space-y-6 max-w-2xl">
@@ -699,6 +700,20 @@ function SsoTab() {
               placeholder="openid profile email"
               className="w-full rounded-lg border border-dark-border bg-dark-bg px-4 py-2.5 text-sm text-text-primary font-mono focus:border-primary focus:outline-none"
             />
+          </div>
+
+          <div>
+            <label className="block text-sm text-text-muted mb-1">Portal URL</label>
+            <input
+              type="text" value={cfg.portalUrl || ''}
+              onChange={e => setCfg({ ...cfg, portalUrl: e.target.value })}
+              placeholder="https://portal.example.com"
+              className="w-full rounded-lg border border-dark-border bg-dark-bg px-4 py-2.5 text-sm text-text-primary font-mono focus:border-primary focus:outline-none"
+            />
+            <p className="text-xs text-text-muted mt-1">
+              The address users open in the browser. Required behind CloudFront or a load balancer that does not pass the
+              public host name through; the Redirect URI above is built from it. Leave empty for direct or port-forwarded access.
+            </p>
           </div>
 
           <label className="flex items-center justify-between rounded-xl bg-surface-dim px-4 py-3 cursor-pointer">
