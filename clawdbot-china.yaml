@@ -495,7 +495,7 @@ Resources:
           sudo -u ubuntu bash << 'UBUNTU_SCRIPT'
           cd ~
 
-          # Install NVM (download first, then execute — no curl piping)
+          # Install NVM (download first, then execute - no curl piping)
           export NVM_SOURCE=https://gitee.com/mirrors/nvm.git
           NVM_VERSION="v0.40.1"
           for i in 1 2 3; do
