@@ -666,18 +666,6 @@ Resources:
             sleep 5
           fi
 
-          # Enable messaging channels
-          echo "[8.5/9] Enabling messaging channels..."
-          sudo -H -u ubuntu bash -c '
-          export HOME=/home/ubuntu
-          export NVM_DIR="$HOME/.nvm"
-          [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
-          openclaw plugins enable whatsapp || echo "WhatsApp plugin enable failed"
-          openclaw plugins enable telegram || echo "Telegram plugin enable failed"
-          openclaw plugins enable discord || echo "Discord plugin enable failed"
-          openclaw plugins enable slack || echo "Slack plugin enable failed"
-          '
-
           # Save token to SSM Parameter Store (encrypted, never written to disk)
           STACK_NAME="${AWS::StackName}"
           aws ssm put-parameter \
@@ -768,7 +756,7 @@ Outputs:
 
   Step5StartChatting:
     Description: "STEP 5: Start using OpenClaw!"
-    Value: "Connect WhatsApp, Telegram, Discord, Slack. See README: https://github.com/aws-samples/sample-OpenClaw-on-AWS-with-Bedrock"
+    Value: "Messaging channel plugins are not installed by default. Install and connect one: https://github.com/aws-samples/sample-OpenClaw-on-AWS-with-Bedrock#connect-a-messaging-channel"
 
   InstanceId:
     Description: "EC2 Instance ID"

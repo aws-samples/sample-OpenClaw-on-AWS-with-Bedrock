@@ -658,31 +658,6 @@ Resources:
           echo '</dict></plist>' >> $PLIST_FILE
           
           launchctl load -w $PLIST_FILE || true
-          # Enable messaging channels
-          echo "[8.5/9] Enabling messaging channels..."
-          sudo -u $CURRENT_USER bash << 'CHANNELSCRIPT'
-          export HOME=/Users/ec2-user
-          export NVM_DIR="$HOME/.nvm"
-          [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
-          
-          # Enable WhatsApp
-          openclaw plugins enable whatsapp || echo "WhatsApp plugin enable failed"
-          
-          # Enable Telegram
-          openclaw plugins enable telegram || echo "Telegram plugin enable failed"
-          
-          # Enable Discord
-          openclaw plugins enable discord || echo "Discord plugin enable failed"
-          
-          # Enable Slack
-          openclaw plugins enable slack || echo "Slack plugin enable failed"
-          
-          # Enable iMessage
-          openclaw plugins enable imessage || echo "iMessage plugin enable failed"
-          
-          # Enable Google Chat
-          openclaw plugins enable googlechat || echo "Google Chat plugin enable failed"
-          CHANNELSCRIPT
           
           # Wait for port 18789 to be ready
           echo "Waiting for OpenClaw gateway to start..."
@@ -786,7 +761,7 @@ Outputs:
 
   Step4StartChatting:
     Description: "STEP 4: Start using OpenClaw!"
-    Value: "Connect WhatsApp, Telegram, Discord. See README: https://github.com/aws-samples/sample-OpenClaw-on-AWS-with-Bedrock"
+    Value: "Messaging channel plugins are not installed by default. Install and connect one: https://github.com/aws-samples/sample-OpenClaw-on-AWS-with-Bedrock#connect-a-messaging-channel"
 
   InstanceId:
     Description: "EC2 Mac Instance ID (for reference)"

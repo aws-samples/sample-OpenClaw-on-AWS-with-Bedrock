@@ -56,6 +56,8 @@ Kiro asks which platform to connect and walks you through setup:
 4. Slack — create app at api.slack.com
 5. Microsoft Teams — requires Azure Bot setup
 
+Channel plugins are not installed by default. Install or enable the plugin on the instance first: see [Connect a messaging channel](README.md#connect-a-messaging-channel).
+
 ---
 
 ## Example Conversation

@@ -913,7 +913,7 @@ Resources:
 
                 Just reply with a number or platform name, and I'll walk you through the setup step by step."
 
-                After the user chooses, guide them through the specific setup:
+                After the user chooses, guide them through the specific setup. Channel plugins are not installed by default, so first point them to the README section "Connect a messaging channel" (https://github.com/aws-samples/sample-OpenClaw-on-AWS-with-Bedrock#connect-a-messaging-channel): they open a shell on the instance through SSM and run `openclaw plugins install <whatsapp|discord|slack>` or `openclaw plugins enable telegram`.
 
                 **WhatsApp**: Tell them to go to the Web UI (Channels > Add Channel > WhatsApp), then on their phone: WhatsApp > Settings > Linked Devices > Link a Device > scan the QR code.
 
@@ -1304,15 +1304,6 @@ Resources:
                     sleep 5
                   fi
 
-                  # Enable messaging channels
-                  echo "[8.5/9] Enabling messaging channels..."
-                  sudo -H -u ubuntu bash -c '
-                  export HOME=/home/ubuntu
-                  openclaw plugins enable whatsapp || echo "WhatsApp plugin enable failed"
-                  openclaw plugins enable telegram || echo "Telegram plugin enable failed"
-                  openclaw plugins enable discord || echo "Discord plugin enable failed"
-                  openclaw plugins enable slack || echo "Slack plugin enable failed"
-                  '
                   # Community plugins install into the system global node_modules (needs root)
                   npm install -g openclaw-feishu@latest --timeout=60000 2>/dev/null || echo "Feishu plugin install skipped"
                   npm install -g openclaw-wechat@latest --timeout=60000 2>/dev/null || echo "WeChat plugin install skipped"
@@ -1901,7 +1892,7 @@ Outputs:
   Step4StartChatting:
     Condition: DisablePublic
     Description: "STEP 4: Start using OpenClaw!"
-    Value: "Connect WhatsApp, Telegram, Discord. See README: https://github.com/aws-samples/sample-OpenClaw-on-AWS-with-Bedrock"
+    Value: "Messaging channel plugins are not installed by default. Install and connect one: https://github.com/aws-samples/sample-OpenClaw-on-AWS-with-Bedrock#connect-a-messaging-channel"
 
   InstanceId:
     Description: "EC2 Instance ID (for reference)"
