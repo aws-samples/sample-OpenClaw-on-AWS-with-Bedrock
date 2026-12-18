@@ -250,7 +250,9 @@ Resources:
     DependsOn: OpenClawInstance
     Properties:
       Handle: !Ref OpenClawWaitHandle
-      Timeout: '1800'
+      # The default c7g.large signals after about 19 minutes on 2026.11.33 with the
+      # channel plugins installed; leave room for the smaller instance types.
+      Timeout: '2700'
       Count: 1
 
   # ==================== VPC and Network ====================
