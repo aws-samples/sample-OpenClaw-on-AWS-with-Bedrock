@@ -194,22 +194,32 @@ accepted, for local development and SSM port forwarding. Any other value is
 ignored and the first value in the list is used instead. The origin saved in
 the login cookie is checked the same way on the callback and error paths.
 
+Versions that include [#183](https://github.com/aws-samples/sample-OpenClaw-on-AWS-with-Bedrock/pull/183)
+change two details: the `Host` value uses `X-Forwarded-Proto` when the proxy
+sends it, and loopback origins are accepted only when the request's own `Host`
+is a loopback address.
+
 So when the backend does not see the address users open in the browser, set
 `portalUrl`. Typical cases:
 
 - CloudFront in front of the instance without forwarding the viewer's `Host`
   header: the backend sees the origin's host name.
-- A load balancer that ends TLS and forwards plain HTTP without
+- Before #183, a load balancer that ends TLS and forwards plain HTTP without
   `X-Forwarded-Host`: the backend sees `http://<host>`, which does not match an
-  `https://` redirect URI registered in the IdP.
+  `https://` redirect URI registered in the IdP. With #183 this case works
+  without `portalUrl` when the load balancer sends `X-Forwarded-Proto`.
 
 SSM port forwarding to `http://localhost:8099` needs no `portalUrl`.
 
 ### Setting `portalUrl`
 
-The admin console's SSO tab does not have a field for `portalUrl`. Set it
-on the SSO configuration item in DynamoDB (table `DYNAMODB_TABLE`, which
-defaults to the stack name):
+In a version that includes #183: open **Settings → SSO**, fill in
+**Portal URL**, and click **Save**. The Redirect URI shown on that tab then
+uses it.
+
+Older versions have no field for it on the SSO tab. Set it on the SSO
+configuration item in DynamoDB (table `DYNAMODB_TABLE`, which defaults to the
+stack name):
 
 ```bash
 aws dynamodb update-item \
@@ -224,9 +234,9 @@ Use the origin only: scheme and host, plus a port if it is not the default,
 with no path and no trailing slash. It must match the host of the Redirect URI
 registered in the IdP.
 
-> **Note**: Saving the SSO tab in **Settings** rewrites the SSO configuration
-> item with the fields shown on that tab, which removes `portalUrl`. Run the
-> command again after each save.
+> **Note**: In these older versions, saving the SSO tab in **Settings**
+> rewrites the SSO configuration item with the fields shown on that tab, which
+> removes `portalUrl`. Run the command again after each save.
 
 To check which origin a login used, look for the `SSO login: redirect_uri=...`
 line in the admin console log; it also prints the `host`, `x-forwarded-host`
