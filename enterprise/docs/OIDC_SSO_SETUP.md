@@ -173,6 +173,75 @@ Redirects to /portal or /dashboard
 
 The configuration takes effect immediately. No restart required.
 
+## Behind CloudFront or a load balancer: set `portalUrl`
+
+The backend builds three URLs from one origin (`scheme://host[:port]`):
+the `redirect_uri` it sends to the IdP (`<origin>/api/v1/auth/sso/callback`),
+the redirect after a successful sign-in (`<origin>/login/sso-success`), and
+the redirect on errors (`<origin>/login?error=...`).
+
+The login page sends its own address as `?origin=`. The backend uses that
+value only when it is exactly equal (scheme, host and port) to one of these
+values the server derives itself, checked in this order:
+
+1. `portalUrl` in the SSO configuration
+2. `X-Forwarded-Proto` + `X-Forwarded-Host`, when the proxy sends `X-Forwarded-Host`
+   (scheme defaults to `https`)
+3. The `Host` header with the scheme the backend itself sees
+
+`http://localhost` and `http://127.0.0.1` origins (any port) are also
+accepted, for local development and SSM port forwarding. Any other value is
+ignored and the first value in the list is used instead. The origin saved in
+the login cookie is checked the same way on the callback and error paths.
+
+So when the backend does not see the address users open in the browser, set
+`portalUrl`. Typical cases:
+
+- CloudFront in front of the instance without forwarding the viewer's `Host`
+  header: the backend sees the origin's host name.
+- A load balancer that ends TLS and forwards plain HTTP without
+  `X-Forwarded-Host`: the backend sees `http://<host>`, which does not match an
+  `https://` redirect URI registered in the IdP.
+
+SSM port forwarding to `http://localhost:8099` needs no `portalUrl`.
+
+### Setting `portalUrl`
+
+The admin console's SSO tab does not have a field for `portalUrl`. Set it
+on the SSO configuration item in DynamoDB (table `DYNAMODB_TABLE`, which
+defaults to the stack name):
+
+```bash
+aws dynamodb update-item \
+  --region <region> \
+  --table-name <stack-name> \
+  --key '{"PK":{"S":"ORG#acme"},"SK":{"S":"CONFIG#sso"}}' \
+  --update-expression "SET portalUrl = :u" \
+  --expression-attribute-values '{":u":{"S":"https://portal.example.com"}}'
+```
+
+Use the origin only: scheme and host, plus a port if it is not the default,
+with no path and no trailing slash. It must match the host of the Redirect URI
+registered in the IdP.
+
+> **Note**: Saving the SSO tab in **Settings** rewrites the SSO configuration
+> item with the fields shown on that tab, which removes `portalUrl`. Run the
+> command again after each save.
+
+To check which origin a login used, look for the `SSO login: redirect_uri=...`
+line in the admin console log; it also prints the `host`, `x-forwarded-host`
+and `x-forwarded-proto` headers the backend received.
+
+### Upgrading from a version before #179
+
+Versions before [#179](https://github.com/aws-samples/sample-OpenClaw-on-AWS-with-Bedrock/pull/179) used the `?origin=` value whenever it started with
+`https://` (or `http://localhost`), so deployments behind a proxy worked
+without `portalUrl`. After upgrading, such a deployment builds the
+`redirect_uri` from the server-side values above; if none of them is the
+public address, the IdP rejects the sign-in with an invalid `redirect_uri`
+error. Set `portalUrl`, or have the proxy send `X-Forwarded-Host` and
+`X-Forwarded-Proto`, to fix it. Password sign-in is not affected.
+
 ## Step 3: Link Employees to SSO Identities
 
 The backend identifies SSO users by the `email` claim in the ID token. There
@@ -252,6 +321,7 @@ is misconfigured or the IdP is unreachable.
 | Symptom | Cause | Fix |
 |---|---|---|
 | Click "Sign in with SSO" → IdP shows "Invalid redirect_uri" | Redirect URI in IdP doesn't exactly match OpenClaw's | Ensure `https://your-portal.example.com/api/v1/auth/sso/callback` is registered in the IdP (exact host, port, protocol, path, no trailing slash) |
+| After upgrading past #179, the IdP shows "Invalid redirect_uri" for a deployment behind CloudFront or a load balancer | The backend no longer takes the address from `?origin=` unless it matches a server-side value | Set `portalUrl`, see [Behind CloudFront or a load balancer](#behind-cloudfront-or-a-load-balancer-set-portalurl) |
 | Successful IdP login but error "未找到邮箱为 xxx 的员工" | No DynamoDB employee has that email | Either enable Auto-Provisioning, or add the email to the employee record in **Organization → Employees** |
 | Error "token_exchange_failed" — Azure AD logs show `AADSTS9002327` (SPA client-type) | Azure AD app has an SPA platform configured | Delete the SPA platform in Azure Portal → Authentication. Keep only Web platform. |
 | Error "token_exchange_failed" — Azure AD logs show `AADSTS700025` (Client is public) | Same as above — SPA platform makes app public | Same fix — delete SPA platform |
