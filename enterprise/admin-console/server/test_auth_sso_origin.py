@@ -82,6 +82,30 @@ class OriginTests(unittest.TestCase):
         req = make_request(q("http://localhost.evil.example"), host="localhost:8000", scheme="http")
         self.assertEqual(auth_sso._origin(req), "http://localhost:8000")
 
+    def test_localhost_origin_is_ignored_on_a_public_host(self):
+        req = make_request(q("http://localhost:8099"))
+        self.assertEqual(auth_sso._origin(req), "https://portal.example.com")
+        req = make_request(cookies={auth_sso._COOKIE_ORIGIN: "http://localhost:8099"})
+        self.assertEqual(auth_sso._cookie_origin(req), "")
+
+    def test_load_balancer_forwarded_proto_keeps_https(self):
+        # ALB: Host is the public name, TLS ends at the balancer, the app sees plain http
+        req = make_request(q("https://pub.example"), host="pub.example", scheme="http",
+                           headers={"x-forwarded-proto": "https"})
+        self.assertEqual(auth_sso._origin(req), "https://pub.example")
+        req = make_request(host="pub.example", scheme="http", headers={"x-forwarded-proto": "https"})
+        self.assertEqual(auth_sso._origin(req), "https://pub.example")
+        req = make_request(q("https://evil.example"), host="pub.example", scheme="http",
+                           headers={"x-forwarded-proto": "https"})
+        self.assertEqual(auth_sso._origin(req), "https://pub.example")
+
+    def test_portal_origin_setting_value(self):
+        self.assertEqual(auth_sso.portal_origin(" https://Portal.Example.com/ "), "https://portal.example.com")
+        self.assertEqual(auth_sso.portal_origin("http://localhost:3000"), "http://localhost:3000")
+        for bad in ["http://portal.example.com", "https://portal.example.com/path", "portal.example.com",
+                    "https://user@portal.example.com", "javascript:alert(1)", ""]:
+            self.assertEqual(auth_sso.portal_origin(bad), "", bad)
+
     def test_no_origin_param_falls_back_to_server_values(self):
         self.assertEqual(auth_sso._origin(make_request()), "https://portal.example.com")
 

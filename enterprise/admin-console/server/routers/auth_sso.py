@@ -120,7 +120,8 @@ def _request_origins(request: Request) -> list:
 
     host = request.headers.get("host", "")
     if host:
-        direct = _normalize_origin(f"{request.url.scheme or 'https'}://{host}")
+        # ALB 只加 X-Forwarded-Proto、保留 Host;TLS 在代理上结束时,用它的 scheme
+        direct = _normalize_origin(f"{xf_proto or request.url.scheme or 'https'}://{host}")
         if direct:
             found.append(direct)
     return found
@@ -134,14 +135,35 @@ def _is_local_dev_origin(origin: str) -> bool:
     return parts.scheme == "http" and parts.hostname in _LOCAL_HOSTS
 
 
+def _is_local_request(request: Request) -> bool:
+    """请求本身是打到本机地址的(本地开发、SSM 端口转发)。"""
+    try:
+        return urllib.parse.urlsplit("//" + request.headers.get("host", "")).hostname in _LOCAL_HOSTS
+    except ValueError:
+        return False
+
+
+def portal_origin(value: str) -> str:
+    """Settings 里 portalUrl 的取值规整:https origin,或本机 http 地址;其他返回空串。"""
+    origin = _normalize_origin(value)
+    if origin.startswith("https://") or _is_local_dev_origin(origin):
+        return origin
+    return ""
+
+
 # Named "allowed" rather than "trusted": CodeQL classifies any value from a call whose
 # name contains "trusted" as a secret, which flagged the origin cookie and the login log.
 def _allowed_origin(candidate: str, request: Request) -> str:
-    """candidate 只有和服务端确认过的 origin 完全一致(或是本机开发地址)时才返回,否则返回空串。"""
+    """candidate 只有和服务端确认过的 origin 完全一致时才返回,否则返回空串。
+
+    本机开发地址(vite 代理会把 Host 改成后端端口)只在请求本身打到本机时放行。
+    """
     wanted = _normalize_origin(candidate)
     if not wanted:
         return ""
-    if _is_local_dev_origin(wanted) or wanted in _request_origins(request):
+    if wanted in _request_origins(request):
+        return wanted
+    if _is_local_dev_origin(wanted) and _is_local_request(request):
         return wanted
     return ""
 
