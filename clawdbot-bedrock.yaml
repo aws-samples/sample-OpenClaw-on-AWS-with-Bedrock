@@ -92,7 +92,7 @@ Parameters:
       - "2026.12.12"
       - "extended-stable"
       - "latest"
-    Description: "OpenClaw version. Default 2026.11.33 tracks OpenClaw's 'extended-stable' channel (the maintained production line). Use the 'extended-stable' dist-tag to auto-follow that channel, or '2026.12.12' for the latest release. 2026.3.24 (no model approval, WeChat compatible); 2026.4.5+ (auto-discovery, embeddings); 2026.9.3+ requires Node 24.16+, which this template installs. Avoid 'latest' in production — prefer a pinned version or 'extended-stable'."
+    Description: "OpenClaw version. Default 2026.11.33 tracks OpenClaw's 'extended-stable' channel (the maintained production line). Use the 'extended-stable' dist-tag to auto-follow that channel, or '2026.12.12' for the latest release. 2026.3.24 (no model approval, WeChat compatible); 2026.4.5+ (auto-discovery, embeddings); 2026.9.3+ requires Node 24.16+, which this template installs. Avoid 'latest' in production - prefer a pinned version or 'extended-stable'."
 
   EnableMonitoring:
     Type: String
@@ -478,7 +478,7 @@ Resources:
         - !Ref VPCEndpointSecurityGroup
 
   # Bedrock Mantle VPC Endpoint (OpenAI-compatible API for Project Mantle models like Kimi K2.5)
-  # Uses two subnets in different AZs — bedrock-mantle may not be available in all AZs.
+  # Uses two subnets in different AZs - bedrock-mantle may not be available in all AZs.
   BedrockMantleVPCEndpoint:
     Type: AWS::EC2::VPCEndpoint
     Condition: CreateMantleEndpoint
@@ -905,11 +905,11 @@ Resources:
                 "Welcome! I'm your AI assistant running on AWS. Before we dive in, let's connect me to your favorite messaging app so you can chat with me anytime.
 
                 Which platform would you like to connect?
-                1. WhatsApp — scan a QR code from your phone
-                2. Telegram — create a bot via @BotFather
-                3. Discord — add me to your server
-                4. Slack — install me in your workspace
-                5. Feishu/Lark — connect via webhook bridge
+                1. WhatsApp - scan a QR code from your phone
+                2. Telegram - create a bot via @BotFather
+                3. Discord - add me to your server
+                4. Slack - install me in your workspace
+                5. Feishu/Lark - connect via webhook bridge
 
                 Just reply with a number or platform name, and I'll walk you through the setup step by step."
 
@@ -1045,7 +1045,7 @@ Resources:
                     echo "OPENCLAW_STATE_DIR=/home/ubuntu/.openclaw" > /home/ubuntu/.config/environment.d/openclaw.conf
                     chown ubuntu:ubuntu /home/ubuntu/.config/environment.d/openclaw.conf
                   else
-                    echo "FATAL: no data volume found — expected an EBS volume attached at /dev/nvme1n1, /dev/xvdf, or /dev/sdf"
+                    echo "FATAL: no data volume found - expected an EBS volume attached at /dev/nvme1n1, /dev/xvdf, or /dev/sdf"
                     exit 1
                   fi
                   STATE_DIR=/home/ubuntu/.openclaw
@@ -1056,7 +1056,7 @@ Resources:
                   apt-get upgrade -y
                   apt-get install -y unzip curl
 
-                  # Configure swap (2GB) — prevents hard OOM kills on low-memory instances
+                  # Configure swap (2GB) - prevents hard OOM kills on low-memory instances
                   echo "[1.1/9] Configuring swap..."
                   if [ ! -f /swapfile ]; then
                     fallocate -l 2G /swapfile
@@ -1110,7 +1110,7 @@ Resources:
                     echo "[4/9] Skipping Docker (EnableSandbox=false)..."
                   fi
 
-                  # Install Node.js — SYSTEM-level via NodeSource (NOT a version manager).
+                  # Install Node.js - SYSTEM-level via NodeSource (NOT a version manager).
                   # OpenClaw 2026.6.x audits the gateway service runtime: a Node managed by
                   # NVM/fnm/asdf etc. is flagged "gateway-runtime-node-version-manager" and the
                   # updater migrates it on upgrade, which breaks the systemd unit ("Unit file
@@ -1140,7 +1140,7 @@ Resources:
                     SCRIPT_FLAG="--ignore-scripts"
                     echo "ARM64 + 3.24: installing with --ignore-scripts"
                   fi
-                  # Global install goes to system path (/usr/lib/node_modules) — runs as root (UserData)
+                  # Global install goes to system path (/usr/lib/node_modules) - runs as root (UserData)
                   npm install -g openclaw@$OPENCLAW_VERSION --timeout=300000 $SCRIPT_FLAG || {
                     npm cache clean --force
                     npm install -g openclaw@$OPENCLAW_VERSION --timeout=300000 $SCRIPT_FLAG
@@ -1200,7 +1200,7 @@ Resources:
                   echo "[8/9] Configuring OpenClaw..."
                   sudo -u ubuntu mkdir -p "$STATE_DIR"
 
-                  # Write .env for Bedrock IAM auth — survives gateway install/reinstall
+                  # Write .env for Bedrock IAM auth - survives gateway install/reinstall
                   # OpenClaw 2026.4.5+ uses pi-coding-agent which needs AWS_PROFILE
                   # to discover IAM credentials from EC2 instance profile (IMDS)
                   sudo -u ubuntu bash -c "printf 'AWS_PROFILE=default\nAWS_REGION=$AWS_REGION\nAWS_DEFAULT_REGION=$AWS_REGION\n' > $STATE_DIR/.env"
@@ -1572,7 +1572,7 @@ Resources:
           Fn::Sub:
             - |
               #!/bin/bash
-              # Minimal bootstrap — installs cfn-init, then delegates to Metadata::Init
+              # Minimal bootstrap - installs cfn-init, then delegates to Metadata::Init
               set -e
               exec > >(tee /var/log/openclaw-bootstrap.log) 2>&1
               echo "Bootstrap start: $(date)"

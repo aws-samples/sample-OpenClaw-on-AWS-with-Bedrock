@@ -713,7 +713,7 @@ Resources:
           echo "$INSTANCE_ID" > $USER_HOME/.openclaw/instance_id.txt
           echo "$AWS_REGION" > $USER_HOME/.openclaw/region.txt
 
-          # Create SSM access script (retrieves token from SSM at runtime — never stored on disk)
+          # Create SSM access script (retrieves token from SSM at runtime - never stored on disk)
           cat > $USER_HOME/ssm-portforward.sh << 'SSMEOF'
           #!/bin/bash
           IMDS_TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")
@@ -748,7 +748,7 @@ Resources:
           echo "Setup completed: $(date)" >> $USER_HOME/.openclaw/setup_status.txt
           echo "Mac Instance Type: ${MacInstanceType}" >> $USER_HOME/.openclaw/setup_status.txt
 
-          # Signal CloudFormation (token NOT included — retrieve from SSM)
+          # Signal CloudFormation (token NOT included - retrieve from SSM)
           COMPLETE_MSG="OpenClaw ready. Retrieve token from SSM: aws ssm get-parameter --name /openclaw/$STACK_NAME/gateway-token --with-decryption --query Parameter.Value --output text --region $AWS_REGION"
 
           # Use curl to signal (cfn-signal not available on macOS by default)
