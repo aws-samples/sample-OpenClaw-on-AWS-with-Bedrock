@@ -450,6 +450,9 @@ Resources:
 
           echo "OpenClaw China Setup: $(date) | Region: ${AWS::Region} | Model: ${LLMModel}"
           export DEBIAN_FRONTEND=noninteractive
+          # First-boot apt jobs (unattended-upgrades) can hold the dpkg lock for minutes.
+          # Wait for it instead of failing; applies to every apt-get below.
+          echo 'DPkg::Lock::Timeout "600";' > /etc/apt/apt.conf.d/90openclaw-dpkg-lock
 
           echo "[1/9] Updating system..."
           apt-get update
