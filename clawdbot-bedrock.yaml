@@ -1578,6 +1578,9 @@ Resources:
               echo "Bootstrap start: $(date)"
               export DEBIAN_FRONTEND=noninteractive
               export OPENCLAW_CF_DOMAIN="${CloudFrontDomain}"
+              # First-boot apt jobs (unattended-upgrades) can hold the dpkg lock for minutes.
+              # Wait for it instead of failing; applies to every apt-get below and in setup.sh.
+              echo 'DPkg::Lock::Timeout "600";' > /etc/apt/apt.conf.d/90openclaw-dpkg-lock
               apt-get update -q
               apt-get install -y -q python3-pip
               pip3 install --break-system-packages https://s3.amazonaws.com/cloudformation-examples/aws-cfn-bootstrap-py3-latest.tar.gz
