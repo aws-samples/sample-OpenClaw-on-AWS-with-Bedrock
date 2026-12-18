@@ -250,9 +250,7 @@ Resources:
     DependsOn: OpenClawInstance
     Properties:
       Handle: !Ref OpenClawWaitHandle
-      # The default c7g.large signals after about 19 minutes on 2026.11.33 with the
-      # channel plugins installed; leave room for the smaller instance types.
-      Timeout: '2700'
+      Timeout: '1800'
       Count: 1
 
   # ==================== VPC and Network ====================
@@ -915,7 +913,7 @@ Resources:
 
                 Just reply with a number or platform name, and I'll walk you through the setup step by step."
 
-                After the user chooses, guide them through the specific setup:
+                After the user chooses, guide them through the specific setup. Channel plugins are not installed by default, so first point them to the README section "Connect a messaging channel" (https://github.com/aws-samples/sample-OpenClaw-on-AWS-with-Bedrock#connect-a-messaging-channel): they open a shell on the instance through SSM and run `openclaw plugins install <whatsapp|discord|slack>` or `openclaw plugins enable telegram`.
 
                 **WhatsApp**: Tell them to go to the Web UI (Channels > Add Channel > WhatsApp), then on their phone: WhatsApp > Settings > Linked Devices > Link a Device > scan the QR code.
 
@@ -1256,28 +1254,6 @@ Resources:
                   sudo -H -u ubuntu OPENCLAW_STATE_DIR="$STATE_DIR" bash -c '
                   export HOME=/home/ubuntu
                   openclaw doctor --fix < /dev/null || echo "openclaw doctor --fix reported warnings"
-                  '
-
-                  # Enable messaging channels BEFORE the gateway starts.
-                  # Newer releases (2026.11.33 included) ship WhatsApp, Discord and Slack as separate
-                  # official plugins (@openclaw/whatsapp, ...), so a plain enable fails with
-                  # "plugin not installed" until they are installed; Telegram is still bundled.
-                  # While a gateway runs, plugin changes go through it and are refused until its
-                  # startup completes, so this step runs offline. Older releases bundle all four and
-                  # take the plain enable.
-                  echo "[8.5/9] Enabling messaging channels..."
-                  sudo -H -u ubuntu OPENCLAW_STATE_DIR="$STATE_DIR" bash -c '
-                  export HOME=/home/ubuntu
-                  for ch in whatsapp telegram discord slack; do
-                    if openclaw plugins enable "$ch" < /dev/null > /dev/null 2>&1; then
-                      echo "$ch plugin enabled"
-                    else
-                      out=$(openclaw plugins install "$ch" < /dev/null 2>&1)
-                      rc=$?
-                      echo "$out" | grep -v "Plugin runtime compatibility" | tail -n 3
-                      if [ $rc -eq 0 ]; then echo "$ch plugin installed and enabled"; else echo "$ch plugin enable failed"; fi
-                    fi
-                  done
                   '
 
                   # Install and start gateway
@@ -1916,7 +1892,7 @@ Outputs:
   Step4StartChatting:
     Condition: DisablePublic
     Description: "STEP 4: Start using OpenClaw!"
-    Value: "Connect WhatsApp, Telegram, Discord. See README: https://github.com/aws-samples/sample-OpenClaw-on-AWS-with-Bedrock"
+    Value: "Messaging channel plugins are not installed by default. Install and connect one: https://github.com/aws-samples/sample-OpenClaw-on-AWS-with-Bedrock#connect-a-messaging-channel"
 
   InstanceId:
     Description: "EC2 Instance ID (for reference)"

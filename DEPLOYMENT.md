@@ -135,6 +135,8 @@ http://localhost:18789/?token=<your-token>
 
 ## Connecting Messaging Platforms
 
+> Channel plugins are not installed by default. Install or enable the plugin on the instance first: see [Connect a messaging channel](README.md#connect-a-messaging-channel).
+
 For detailed guides, visit [OpenClaw Documentation](https://docs.molt.bot/channels/).
 
 ### WhatsApp

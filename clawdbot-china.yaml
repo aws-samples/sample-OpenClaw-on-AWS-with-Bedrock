@@ -640,20 +640,6 @@ Resources:
           # 2026.12.x rejects gateway.controlUi.allowInsecureAuth; doctor --fix migrates
           # the config for the installed version before the gateway starts.
           openclaw doctor --fix < /dev/null || echo "openclaw doctor --fix reported warnings"
-          # Enable messaging channels before the gateway starts: newer releases ship
-          # WhatsApp, Discord and Slack as separate plugins, and a running gateway refuses
-          # plugin changes until its startup completes (see clawdbot-bedrock.yaml).
-          echo "[8.5/9] Enabling messaging channels..."
-          for ch in whatsapp telegram discord slack; do
-            if openclaw plugins enable "$ch" < /dev/null > /dev/null 2>&1; then
-              echo "$ch plugin enabled"
-            else
-              out=$(openclaw plugins install "$ch" < /dev/null 2>&1)
-              rc=$?
-              echo "$out" | grep -v "Plugin runtime compatibility" | tail -n 3
-              if [ $rc -eq 0 ]; then echo "$ch plugin installed and enabled"; else echo "$ch plugin enable failed"; fi
-            fi
-          done
           openclaw gateway install 2>/dev/null || true
           systemctl --user start openclaw-gateway.service 2>/dev/null || { openclaw gateway & }
           '
@@ -770,7 +756,7 @@ Outputs:
 
   Step5StartChatting:
     Description: "STEP 5: Start using OpenClaw!"
-    Value: "Connect WhatsApp, Telegram, Discord, Slack. See README: https://github.com/aws-samples/sample-OpenClaw-on-AWS-with-Bedrock"
+    Value: "Messaging channel plugins are not installed by default. Install and connect one: https://github.com/aws-samples/sample-OpenClaw-on-AWS-with-Bedrock#connect-a-messaging-channel"
 
   InstanceId:
     Description: "EC2 Instance ID"

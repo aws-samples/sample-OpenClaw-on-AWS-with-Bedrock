@@ -360,6 +360,8 @@ ping bedrock-runtime.$REGION.amazonaws.com
 
 **Symptom**: Error when adding channel in Web UI
 
+**OpenClaw 2026.11.33 and later**: the templates do not install channel plugins. Install or enable the plugin first: see [Connect a messaging channel](README.md#connect-a-messaging-channel).
+
 **Solutions**:
 
 ```bash

@@ -46,7 +46,7 @@
 
 ### 部署后操作
 
-> 🦞 **打开 Web UI，直接和 AI 说话就行。** 所有消息平台插件（WhatsApp、Telegram、Discord、Slack、飞书）已预装。告诉你的 OpenClaw 你想用什么方式连接，它会一步步指导你完成全部配置，无需手动操作。
+> 🦞 **打开 Web UI，直接和 AI 说话就行。** 告诉你的 OpenClaw 你想用什么方式连接，它会一步步指导你。消息渠道插件默认不安装，先装好你要用的那个，见[连接消息平台](#连接消息平台)。
 
 ```bash
 # 1. 安装 SSM Session Manager 插件（一次性）
@@ -99,7 +99,35 @@ aws cloudformation wait stack-create-complete \
 
 ## 连接消息平台
 
-部署完成后，在 Web UI 的 "Channels" 中连接：
+模板默认不安装、不启用任何消息渠道插件。OpenClaw 2026.11.33 及以后，WhatsApp、Discord、Slack 是独立的官方插件（`@openclaw/whatsapp`、`@openclaw/discord`、`@openclaw/slack`），要先安装；Telegram 内置，只需启用。
+
+栈到 `CREATE_COMPLETE` 后，登录实例，运行你要用的渠道对应的命令：
+
+```bash
+# 登录实例（InstanceId 在栈的 Outputs 里）
+aws ssm start-session --target i-xxxxxxxxx --region us-west-2
+sudo su - ubuntu
+
+# 1. 安装或启用插件
+openclaw plugins install whatsapp      # 或 discord、slack
+openclaw plugins enable telegram       # 内置，只需启用
+
+# 2. 添加账号
+openclaw channels add --channel telegram --token <bot-token>
+openclaw channels add --channel discord --token <bot-token>
+openclaw channels add --channel slack --bot-token <xoxb-...> --app-token <xapp-...>
+openclaw channels login --channel whatsapp   # 显示二维码：WhatsApp > 设置 > 已关联的设备 > 关联新设备
+
+# 3. 检查
+openclaw plugins list
+openclaw channels status
+```
+
+- 运行中的 gateway 会直接应用这些改动，不用重启。如果命令报 `Plugin lifecycle is unavailable before Gateway startup completes`，说明 gateway 还在启动（实例重启后约一两分钟）：等一分钟再运行。
+- 每个 `openclaw plugins install` 需要一到两分钟，会自动选与已装 OpenClaw 匹配的插件版本。
+- macOS 模板用 `ec2-user` 运行同样的命令（不用 `sudo su - ubuntu`），还支持 `openclaw plugins install imessage` 和 `openclaw plugins install googlechat`。
+
+各平台的凭证获取方式：
 
 | 平台 | 配置方式 | 文档 |
 |------|---------|------|

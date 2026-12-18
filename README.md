@@ -47,7 +47,7 @@ Deploy in 8 minutes. Access from your phone.
 
 ![CloudFormation Outputs](images/20260305-215111.png)
 
-> 🦞 **Just open the Web UI and say hi.** All messaging plugins (WhatsApp, Telegram, Discord, Slack, Feishu) are pre-installed. Tell your OpenClaw which platform you want to connect — it will guide you through the entire setup step by step. No manual configuration needed.
+> 🦞 **Just open the Web UI and say hi.** Tell your OpenClaw which platform you want to connect and it will guide you through the setup. Messaging channel plugins are not installed by default: install the one you need first, see [Connect a messaging channel](#connect-a-messaging-channel).
 
 ```bash
 # 1. Install SSM Session Manager Plugin (one-time)
@@ -97,9 +97,37 @@ Prefer a guided experience? [Kiro](https://kiro.dev/) walks you through deployme
 
 ---
 
-## Connect Messaging Platforms
+## Connect a messaging channel
 
-Once deployed, connect your preferred platform in the Web UI under "Channels":
+The templates do not install or enable any messaging channel plugin. On OpenClaw 2026.11.33 and later, WhatsApp, Discord and Slack are separate official plugins (`@openclaw/whatsapp`, `@openclaw/discord`, `@openclaw/slack`) that you install first. Telegram is bundled and only needs to be enabled.
+
+After the stack reaches `CREATE_COMPLETE`, open a shell on the instance and run the lines for your channel:
+
+```bash
+# Shell on the instance (InstanceId is in the stack Outputs)
+aws ssm start-session --target i-xxxxxxxxx --region us-west-2
+sudo su - ubuntu
+
+# 1. Install or enable the plugin
+openclaw plugins install whatsapp      # or: discord, slack
+openclaw plugins enable telegram       # bundled: enable only
+
+# 2. Add the account
+openclaw channels add --channel telegram --token <bot-token>
+openclaw channels add --channel discord --token <bot-token>
+openclaw channels add --channel slack --bot-token <xoxb-...> --app-token <xapp-...>
+openclaw channels login --channel whatsapp   # shows a QR code: WhatsApp > Settings > Linked Devices > Link a Device
+
+# 3. Check
+openclaw plugins list
+openclaw channels status
+```
+
+- The running gateway applies these changes without a restart. If a command fails with `Plugin lifecycle is unavailable before Gateway startup completes`, the gateway is still starting (for a minute or two after a reboot): wait a minute and run the command again.
+- Each `openclaw plugins install` takes one to two minutes and picks the plugin version that matches the installed OpenClaw.
+- On the macOS template, run the same commands as `ec2-user` (no `sudo su - ubuntu`). It also supports `openclaw plugins install imessage` and `openclaw plugins install googlechat`.
+
+Where to get the credentials for each platform:
 
 | Platform | Setup | Guide |
 |----------|-------|-------|

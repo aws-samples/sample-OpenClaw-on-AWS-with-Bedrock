@@ -361,7 +361,7 @@ http://localhost:18789/?token=<token>
 
 ### 第 5 步：连接消息平台
 
-在 Web UI 中连接 WhatsApp、Telegram、Discord 或 Slack：
+模板默认不安装渠道插件。先登录实例安装或启用插件，命令见 [README_CN：连接消息平台](../README_CN.md#连接消息平台)。之后按下表配置 WhatsApp、Telegram、Discord 或 Slack：
 
 | 平台 | 操作 |
 |------|------|
