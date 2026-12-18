@@ -1256,6 +1256,28 @@ Resources:
                   openclaw doctor --fix < /dev/null || echo "openclaw doctor --fix reported warnings"
                   '
 
+                  # Enable messaging channels BEFORE the gateway starts.
+                  # Newer releases (2026.11.33 included) ship WhatsApp, Discord and Slack as separate
+                  # official plugins (@openclaw/whatsapp, ...), so a plain enable fails with
+                  # "plugin not installed" until they are installed; Telegram is still bundled.
+                  # While a gateway runs, plugin changes go through it and are refused until its
+                  # startup completes, so this step runs offline. Older releases bundle all four and
+                  # take the plain enable.
+                  echo "[8.5/9] Enabling messaging channels..."
+                  sudo -H -u ubuntu OPENCLAW_STATE_DIR="$STATE_DIR" bash -c '
+                  export HOME=/home/ubuntu
+                  for ch in whatsapp telegram discord slack; do
+                    if openclaw plugins enable "$ch" < /dev/null > /dev/null 2>&1; then
+                      echo "$ch plugin enabled"
+                    else
+                      out=$(openclaw plugins install "$ch" < /dev/null 2>&1)
+                      rc=$?
+                      echo "$out" | grep -v "Plugin runtime compatibility" | tail -n 3
+                      if [ $rc -eq 0 ]; then echo "$ch plugin installed and enabled"; else echo "$ch plugin enable failed"; fi
+                    fi
+                  done
+                  '
+
                   # Install and start gateway
                   for i in $(seq 1 15); do
                     if [ -S /run/user/1000/bus ]; then
@@ -1304,15 +1326,6 @@ Resources:
                     sleep 5
                   fi
 
-                  # Enable messaging channels
-                  echo "[8.5/9] Enabling messaging channels..."
-                  sudo -H -u ubuntu bash -c '
-                  export HOME=/home/ubuntu
-                  openclaw plugins enable whatsapp || echo "WhatsApp plugin enable failed"
-                  openclaw plugins enable telegram || echo "Telegram plugin enable failed"
-                  openclaw plugins enable discord || echo "Discord plugin enable failed"
-                  openclaw plugins enable slack || echo "Slack plugin enable failed"
-                  '
                   # Community plugins install into the system global node_modules (needs root)
                   npm install -g openclaw-feishu@latest --timeout=60000 2>/dev/null || echo "Feishu plugin install skipped"
                   npm install -g openclaw-wechat@latest --timeout=60000 2>/dev/null || echo "WeChat plugin install skipped"

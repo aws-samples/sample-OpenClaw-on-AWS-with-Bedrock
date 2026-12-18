@@ -640,6 +640,20 @@ Resources:
           # 2026.12.x rejects gateway.controlUi.allowInsecureAuth; doctor --fix migrates
           # the config for the installed version before the gateway starts.
           openclaw doctor --fix < /dev/null || echo "openclaw doctor --fix reported warnings"
+          # Enable messaging channels before the gateway starts: newer releases ship
+          # WhatsApp, Discord and Slack as separate plugins, and a running gateway refuses
+          # plugin changes until its startup completes (see clawdbot-bedrock.yaml).
+          echo "[8.5/9] Enabling messaging channels..."
+          for ch in whatsapp telegram discord slack; do
+            if openclaw plugins enable "$ch" < /dev/null > /dev/null 2>&1; then
+              echo "$ch plugin enabled"
+            else
+              out=$(openclaw plugins install "$ch" < /dev/null 2>&1)
+              rc=$?
+              echo "$out" | grep -v "Plugin runtime compatibility" | tail -n 3
+              if [ $rc -eq 0 ]; then echo "$ch plugin installed and enabled"; else echo "$ch plugin enable failed"; fi
+            fi
+          done
           openclaw gateway install 2>/dev/null || true
           systemctl --user start openclaw-gateway.service 2>/dev/null || { openclaw gateway & }
           '
@@ -665,18 +679,6 @@ Resources:
             '
             sleep 5
           fi
-
-          # Enable messaging channels
-          echo "[8.5/9] Enabling messaging channels..."
-          sudo -H -u ubuntu bash -c '
-          export HOME=/home/ubuntu
-          export NVM_DIR="$HOME/.nvm"
-          [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
-          openclaw plugins enable whatsapp || echo "WhatsApp plugin enable failed"
-          openclaw plugins enable telegram || echo "Telegram plugin enable failed"
-          openclaw plugins enable discord || echo "Discord plugin enable failed"
-          openclaw plugins enable slack || echo "Slack plugin enable failed"
-          '
 
           # Save token to SSM Parameter Store (encrypted, never written to disk)
           STACK_NAME="${AWS::StackName}"

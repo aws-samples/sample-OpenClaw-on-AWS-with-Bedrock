@@ -629,6 +629,26 @@ Resources:
           openclaw doctor --fix < /dev/null || echo "openclaw doctor --fix reported warnings"
           DOCTORSCRIPT
           
+          # Enable messaging channels BEFORE the gateway starts: newer releases ship
+          # WhatsApp, Discord, Slack, iMessage and Google Chat as separate plugins, and a
+          # running gateway refuses plugin changes until its startup completes.
+          echo "[8.5/9] Enabling messaging channels..."
+          sudo -u $CURRENT_USER bash << 'CHANNELSCRIPT'
+          export HOME=/Users/ec2-user
+          export NVM_DIR="$HOME/.nvm"
+          [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+          for ch in whatsapp telegram discord slack imessage googlechat; do
+            if openclaw plugins enable "$ch" < /dev/null > /dev/null 2>&1; then
+              echo "$ch plugin enabled"
+            else
+              out=$(openclaw plugins install "$ch" < /dev/null 2>&1)
+              rc=$?
+              echo "$out" | grep -v "Plugin runtime compatibility" | tail -n 3
+              if [ $rc -eq 0 ]; then echo "$ch plugin installed and enabled"; else echo "$ch plugin enable failed"; fi
+            fi
+          done
+          CHANNELSCRIPT
+          
           # Install and start OpenClaw gateway using launchd (macOS native)
           echo "[8/9] Installing OpenClaw gateway service..."
           
@@ -658,31 +678,6 @@ Resources:
           echo '</dict></plist>' >> $PLIST_FILE
           
           launchctl load -w $PLIST_FILE || true
-          # Enable messaging channels
-          echo "[8.5/9] Enabling messaging channels..."
-          sudo -u $CURRENT_USER bash << 'CHANNELSCRIPT'
-          export HOME=/Users/ec2-user
-          export NVM_DIR="$HOME/.nvm"
-          [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
-          
-          # Enable WhatsApp
-          openclaw plugins enable whatsapp || echo "WhatsApp plugin enable failed"
-          
-          # Enable Telegram
-          openclaw plugins enable telegram || echo "Telegram plugin enable failed"
-          
-          # Enable Discord
-          openclaw plugins enable discord || echo "Discord plugin enable failed"
-          
-          # Enable Slack
-          openclaw plugins enable slack || echo "Slack plugin enable failed"
-          
-          # Enable iMessage
-          openclaw plugins enable imessage || echo "iMessage plugin enable failed"
-          
-          # Enable Google Chat
-          openclaw plugins enable googlechat || echo "Google Chat plugin enable failed"
-          CHANNELSCRIPT
           
           # Wait for port 18789 to be ready
           echo "Waiting for OpenClaw gateway to start..."
