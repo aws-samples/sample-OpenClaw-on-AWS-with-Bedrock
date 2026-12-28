@@ -188,7 +188,8 @@ def get_bindings(authorization: str = Header(default="")):
 
 
 @router.post("/api/v1/bindings")
-def create_binding(body: dict):
+def create_binding(body: dict, authorization: str = Header(default="")):
+    require_role(authorization, roles=["admin"])
     body.setdefault("status", "active")
     body.setdefault("createdAt", datetime.now(timezone.utc).isoformat())
     # If channel user ID provided, write SSM mapping
@@ -353,9 +354,10 @@ def get_routing_rules():
 
 
 @router.post("/api/v1/bindings/provision-by-position")
-def provision_by_position(body: dict):
+def provision_by_position(body: dict, authorization: str = Header(default="")):
     """Bulk-provision agents and bindings for all unbound employees in a position.
     Delegates to _auto_provision_employee for each employee."""
+    require_role(authorization, roles=["admin"])
     pos_id = body.get("positionId", "")
     default_channel = body.get("defaultChannel", "slack")
 

@@ -210,6 +210,21 @@ def require_role(authorization: str, roles: list = None):
         raise HTTPException(403, f"Role '{user.role}' not permitted. Required: {allowed}")
     return user
 
+def require_agent_owner(user, agent: dict):
+    """Employees may only access their own agent; admin/manager can access any.
+    Same rule as GET /api/v1/workspace/file. Raises HTTPException(403)."""
+    from fastapi import HTTPException
+    if user.role == "employee" and agent.get("employeeId") != user.employee_id:
+        raise HTTPException(403, "Access denied: you can only access your own agent")
+
+def require_workspace_key_owner(user, key: str):
+    """Employees may only read their own workspace keys (or _shared/); admin/manager any key.
+    Raises HTTPException(403)."""
+    from fastapi import HTTPException
+    if (user.role == "employee" and not key.startswith(f"{user.employee_id}/workspace/")
+            and not key.startswith("_shared/")):
+        raise HTTPException(403, "Access denied: you can only read your own workspace files")
+
 def get_dept_scope(user) -> Optional[set]:
     """For managers: return set of department IDs they can see (BFS sub-departments).
     For admins: None (no filter). For employees: empty set."""

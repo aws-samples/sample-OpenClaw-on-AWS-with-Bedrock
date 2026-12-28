@@ -24,6 +24,7 @@ from shared import (
     ssm_client, bump_config_version, audit_soul_change,
     GATEWAY_REGION, STACK_NAME, GATEWAY_ACCOUNT_ID,
     stop_employee_session, get_dept_scope,
+    require_agent_owner, require_workspace_key_owner,
 )
 import re as _re_agents
 import time as _time_agents
@@ -101,7 +102,8 @@ def get_agent(agent_id: str):
     return agent
 
 @router.post("/api/v1/agents")
-def create_agent(body: dict):
+def create_agent(body: dict, authorization: str = Header(default="")):
+    require_role(authorization, roles=["admin"])
     body.setdefault("status", "active")
     body.setdefault("soulVersions", {"global": 3, "position": 1, "personal": 0})
     body.setdefault("createdAt", datetime.now(timezone.utc).isoformat())
@@ -196,10 +198,11 @@ def create_agent(body: dict):
 @router.get("/api/v1/agents/{agent_id}/soul")
 def get_agent_soul(agent_id: str, authorization: str = Header(default="")):
     """Get three-layer SOUL for an agent. Reads from S3."""
-    require_auth(authorization)
+    user = require_auth(authorization)
     agent = db.get_agent(agent_id)
     if not agent:
         raise HTTPException(404, "Agent not found")
+    require_agent_owner(user, agent)
 
     pos_id = agent.get("positionId", "")
     emp_id = agent.get("employeeId")
@@ -270,11 +273,13 @@ def save_agent_soul(agent_id: str, body: SoulSaveRequest, authorization: str = H
 
 
 @router.get("/api/v1/agents/{agent_id}/soul/full")
-def get_agent_soul_full(agent_id: str):
+def get_agent_soul_full(agent_id: str, authorization: str = Header(default="")):
     """Get ALL workspace files for an agent (SOUL, AGENTS, TOOLS, USER, MEMORY)."""
+    user = require_auth(authorization)
     agent = db.get_agent(agent_id)
     if not agent:
         raise HTTPException(404, "Agent not found")
+    require_agent_owner(user, agent)
 
     pos_id = agent.get("positionId", "")
     emp_id = agent.get("employeeId")
@@ -287,9 +292,12 @@ def get_agent_soul_full(agent_id: str):
 # =========================================================================
 
 @router.get("/api/v1/workspace/tree")
-def get_workspace_tree(agent_id: str = ""):
+def get_workspace_tree(agent_id: str = "", authorization: str = Header(default="")):
     """Get the full workspace file tree for an agent."""
+    user = require_auth(authorization)
     agent = db.get_agent(agent_id) if agent_id else None
+    if agent:
+        require_agent_owner(user, agent)
     pos_id = agent.get("positionId", "") if agent else ""
     emp_id = agent.get("employeeId") if agent else None
     return s3ops.get_workspace_tree(pos_id, emp_id)
@@ -299,10 +307,7 @@ def get_workspace_file(key: str, authorization: str = Header(default="")):
     """Read a single workspace file from S3. Admin/manager can read any key; employees only their own."""
     user = require_auth(authorization)
     # Employees can only access their own workspace, not other employees' files
-    if user.role == "employee":
-        allowed_prefix = f"{user.employee_id}/workspace/"
-        if not key.startswith(allowed_prefix) and not key.startswith("_shared/"):
-            raise HTTPException(403, "Access denied: you can only read your own workspace files")
+    require_workspace_key_owner(user, key)
     content = s3ops.read_file(key)
     if content is None:
         raise HTTPException(404, f"File not found: {key}")
@@ -338,13 +343,15 @@ def save_workspace_file(body: FileWriteRequest, authorization: str = Header(defa
     return {"key": body.key, "saved": True, "size": len(body.content)}
 
 @router.get("/api/v1/workspace/file/versions")
-def get_file_versions(key: str):
+def get_file_versions(key: str, authorization: str = Header(default="")):
     """List all versions of a workspace file."""
+    require_workspace_key_owner(require_auth(authorization), key)
     return s3ops.list_versions(key)
 
 @router.get("/api/v1/workspace/file/version")
-def get_file_version(key: str, versionId: str):
+def get_file_version(key: str, versionId: str, authorization: str = Header(default="")):
     """Read a specific version of a workspace file."""
+    require_workspace_key_owner(require_auth(authorization), key)
     content = s3ops.read_version(key, versionId)
     if content is None:
         raise HTTPException(404, "Version not found")
@@ -358,21 +365,24 @@ def get_file_version(key: str, versionId: str):
 @router.get("/api/v1/agents/{agent_id}/memory")
 def get_agent_memory(agent_id: str, authorization: str = Header(default="")):
     """Get memory overview for an agent."""
-    require_auth(authorization)
+    user = require_auth(authorization)
     agent = db.get_agent(agent_id)
     if not agent:
         raise HTTPException(404, "Agent not found")
+    require_agent_owner(user, agent)
     emp_id = agent.get("employeeId")
     if not emp_id:
         return {"memoryMd": "", "memoryMdSize": 0, "dailyFiles": [], "totalDailyFiles": 0, "totalSize": 0, "note": "Shared agents don't have personal memory"}
     return s3ops.get_agent_memory(emp_id)
 
 @router.get("/api/v1/agents/{agent_id}/memory/{date}")
-def get_agent_daily_memory(agent_id: str, date: str):
+def get_agent_daily_memory(agent_id: str, date: str, authorization: str = Header(default="")):
     """Get a specific daily memory file."""
+    user = require_auth(authorization)
     agent = db.get_agent(agent_id)
     if not agent:
         raise HTTPException(404, "Agent not found")
+    require_agent_owner(user, agent)
     emp_id = agent.get("employeeId")
     if not emp_id:
         raise HTTPException(404, "Shared agents don't have personal memory")
