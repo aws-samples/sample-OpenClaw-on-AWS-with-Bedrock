@@ -188,7 +188,8 @@ def get_bindings(authorization: str = Header(default="")):
 
 
 @router.post("/api/v1/bindings")
-def create_binding(body: dict):
+def create_binding(body: dict, authorization: str = Header(default="")):
+    require_role(authorization, roles=["admin"])
     body.setdefault("status", "active")
     body.setdefault("createdAt", datetime.now(timezone.utc).isoformat())
     # If channel user ID provided, write SSM mapping
@@ -348,14 +349,16 @@ def approve_pairing(body: PairingApproveRequest, authorization: str = Header(def
 # =========================================================================
 
 @router.get("/api/v1/routing/rules")
-def get_routing_rules():
+def get_routing_rules(authorization: str = Header(default="")):
+    require_role(authorization, roles=["admin", "manager"])
     return db.get_routing_rules()
 
 
 @router.post("/api/v1/bindings/provision-by-position")
-def provision_by_position(body: dict):
+def provision_by_position(body: dict, authorization: str = Header(default="")):
     """Bulk-provision agents and bindings for all unbound employees in a position.
     Delegates to _auto_provision_employee for each employee."""
+    require_role(authorization, roles=["admin"])
     pos_id = body.get("positionId", "")
     default_channel = body.get("defaultChannel", "slack")
 
@@ -394,8 +397,10 @@ def provision_by_position(body: dict):
 
 
 @router.get("/api/v1/routing/resolve")
-def resolve_route(channel: str = "", user_id: str = "", message: str = ""):
+def resolve_route(channel: str = "", user_id: str = "", message: str = "",
+                  authorization: str = Header(default="")):
     """Simulate routing resolution — shows which employee binding matches."""
+    require_role(authorization, roles=["admin", "manager"])
     bindings = db.get_bindings()
     binding = next(
         (b for b in bindings

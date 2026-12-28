@@ -15,7 +15,7 @@ from pydantic import BaseModel
 
 import db
 import s3ops
-from shared import require_auth, require_role, ssm_client, GATEWAY_REGION, STACK_NAME, GATEWAY_ACCOUNT_ID, GATEWAY_INSTANCE_ID
+from shared import require_auth, require_role, require_agent_owner, ssm_client, GATEWAY_REGION, STACK_NAME, GATEWAY_ACCOUNT_ID, GATEWAY_INSTANCE_ID
 from routers.bindings import _mapping_prefix, _write_user_mapping
 from routers.agents import get_skills
 
@@ -830,11 +830,13 @@ def portal_channels(authorization: str = Header(default="")):
 # =========================================================================
 
 @router.get("/api/v1/export/agent/{agent_id}")
-def export_agent(agent_id: str):
+def export_agent(agent_id: str, authorization: str = Header(default="")):
     """Export agent configuration as downloadable package."""
+    user = require_auth(authorization)
     agent = db.get_agent(agent_id)
     if not agent:
         raise HTTPException(404, "Agent not found")
+    require_agent_owner(user, agent)
 
     pos_id = agent.get("positionId", "")
     emp_id = agent.get("employeeId")
