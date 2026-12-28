@@ -3,7 +3,8 @@ Tests that an employee can only reach their own agent's data.
 
 An employee-role JWT must get 403 when it reads another employee's memory,
 SOUL, export or workspace file versions, and must not be able to create
-agents or bindings. Admin and manager access is unchanged.
+agents or bindings or read agent and routing metadata. Admin and manager
+access is unchanged.
 
 Run with:
   cd enterprise/admin-console/server
@@ -67,6 +68,9 @@ class TestAgentOwnership(unittest.TestCase):
             mock.patch.object(db, "provision_employee_atomic", side_effect=lambda **k: w.append("provision") or True),
             mock.patch.object(db, "create_binding", side_effect=lambda d: w.append("binding") or d),
             mock.patch.object(db, "create_position", side_effect=lambda d: d),
+            mock.patch.object(db, "get_routing_rules", return_value=[]),
+            mock.patch.object(db, "get_bindings", return_value=[
+                {"employeeId": "emp-bob", "mode": "1:1", "agentId": "agent-bob"}]),
             mock.patch.object(bindings_router, "_write_user_mapping", side_effect=lambda *a: w.append("mapping")),
             mock.patch.object(s3ops, "get_agent_memory", return_value={"memoryMd": "m"}),
             mock.patch.object(s3ops, "get_daily_memory", return_value="m"),
@@ -114,6 +118,22 @@ class TestAgentOwnership(unittest.TestCase):
         self.assertEqual(self.client.post("/api/v1/agents", headers=admin, json={"id": "agent-x"}).status_code, 200)
         self.assertEqual(self.client.post("/api/v1/bindings", headers=admin,
                                           json={"employeeId": "emp-bob", "channel": "slack", "channelUserId": "U1"}).status_code, 200)
+
+    def test_agent_and_routing_metadata_need_admin_or_manager(self):
+        c = self.client
+        calls = {
+            "agent": lambda h: c.get("/api/v1/agents/agent-bob", headers=h),
+            "routing/rules": lambda h: c.get("/api/v1/routing/rules", headers=h),
+            "routing/resolve": lambda h: c.get("/api/v1/routing/resolve",
+                                               params={"channel": "slack", "user_id": "emp-bob"}, headers=h),
+        }
+        cases = (("employee", ALICE, 403),
+                 ("admin", _hdr("emp-admin", "admin"), 200),
+                 ("manager", _hdr("emp-mgr", "manager"), 200))
+        for role, hdr, want in cases:
+            for name, call in calls.items():
+                with self.subTest(role=role, route=name):
+                    self.assertEqual(call(hdr).status_code, want)
 
 
 if __name__ == "__main__":

@@ -349,7 +349,8 @@ def approve_pairing(body: PairingApproveRequest, authorization: str = Header(def
 # =========================================================================
 
 @router.get("/api/v1/routing/rules")
-def get_routing_rules():
+def get_routing_rules(authorization: str = Header(default="")):
+    require_role(authorization, roles=["admin", "manager"])
     return db.get_routing_rules()
 
 
@@ -396,8 +397,10 @@ def provision_by_position(body: dict, authorization: str = Header(default="")):
 
 
 @router.get("/api/v1/routing/resolve")
-def resolve_route(channel: str = "", user_id: str = "", message: str = ""):
+def resolve_route(channel: str = "", user_id: str = "", message: str = "",
+                  authorization: str = Header(default="")):
     """Simulate routing resolution — shows which employee binding matches."""
+    require_role(authorization, roles=["admin", "manager"])
     bindings = db.get_bindings()
     binding = next(
         (b for b in bindings

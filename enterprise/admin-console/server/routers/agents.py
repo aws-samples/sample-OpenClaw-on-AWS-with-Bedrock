@@ -91,7 +91,8 @@ def get_agents(authorization: str = Header(default="")):
     return agents
 
 @router.get("/api/v1/agents/{agent_id}")
-def get_agent(agent_id: str):
+def get_agent(agent_id: str, authorization: str = Header(default="")):
+    require_role(authorization, roles=["admin", "manager"])
     agent = db.get_agent(agent_id)
     if not agent:
         raise HTTPException(404, "Agent not found")
