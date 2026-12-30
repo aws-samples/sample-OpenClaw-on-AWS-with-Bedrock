@@ -137,11 +137,11 @@ AllowedSSHCIDR: 127.0.0.1/32  # Disables SSH
 - ✅ Protects host system
 - ✅ Safe for group chats
 
-### 5. Compute Isolation (Enterprise Multi-Tenant)
+### 5. Compute Isolation (EKS)
 
-When running agents for multiple users, compute isolation prevents one agent from observing or interfering with another. AgentCore and ECS Fargate provide hardware-level isolation via Firecracker microVMs (same technology as AWS Lambda). EKS deployments can enable Kata Containers for equivalent isolation.
+When running agents for multiple users on EKS, compute isolation prevents one agent from observing or interfering with another. EKS deployments can enable Kata Containers, which run each agent pod in its own Firecracker microVM.
 
-For detailed runtime comparison, see [docs/DEPLOYMENT_EKS.md](docs/DEPLOYMENT_EKS.md).
+For details, see [docs/DEPLOYMENT_EKS.md](docs/DEPLOYMENT_EKS.md).
 
 ### 6. Public Access Security (CloudFront + ALB)
 

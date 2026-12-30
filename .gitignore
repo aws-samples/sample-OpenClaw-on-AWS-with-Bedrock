@@ -5,8 +5,6 @@ __pycache__/
 
 # Node
 node_modules/
-admin-console/dist/
-admin-console/node_modules/
 
 # IDE
 .vscode/
@@ -15,7 +13,6 @@ admin-console/node_modules/
 
 # Build artifacts
 *.pkg
-enterprise/admin-console/dist/
 
 # Terraform
 eks/terraform/.terraform/
@@ -25,19 +22,4 @@ eks/terraform/*.tfvars
 !eks/terraform/*.tfvars.example
 eks/terraform/.terraform.lock.hcl
 
-# Demo
-enterprise/demo/dist/
-
-# Blog (local only, not part of repo)
-enterprise/blog/
-
-# Brand assets (local only)
-enterprise/catnip-mascot/
-enterprise/.env
-enterprise/.env.*
-!enterprise/.env.example
-enterprise/admin-console/.env
-enterprise/admin-console/.env.*
-!enterprise/admin-console/.env.sample
 .claude/
-enterprise/docs/environments.md
