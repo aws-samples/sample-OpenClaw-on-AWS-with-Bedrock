@@ -33,12 +33,36 @@ from routers.usage import usage_budgets, _get_agent_usage_recent
 router = APIRouter(tags=["monitor"])
 
 
-# ── Auth helper ────────────────────────────────────────────────────────
-import auth as _authmod
+# ── Access helpers ─────────────────────────────────────────────────────
+_MONITOR_ROLES = ["admin", "manager"]
 
 
-def _get_current_user(authorization: str) -> _authmod.UserContext | None:
-    return _authmod.get_user_from_request(authorization)
+def _visible_employee_ids(user) -> set | None:
+    """Employees whose monitor data the caller may see.
+    Admin: None (no filter). Manager: their department tree. Anyone else: only themselves."""
+    if user.role == "admin":
+        return None
+    if user.role == "manager":
+        scope = get_dept_scope(user)
+        return {e["id"] for e in db.get_employees() if e.get("departmentId") in scope}
+    return {user.employee_id}
+
+
+def _require_session_access(user, session: dict):
+    """Same rule as the session list. A session with no owner is admin-only."""
+    visible = _visible_employee_ids(user)
+    owner = session.get("employeeId")
+    if visible is not None and (not owner or owner not in visible):
+        raise HTTPException(403, "Access denied: this session is outside your scope")
+
+
+def _visible_agents(user) -> list:
+    """Agents the caller may monitor. Shared agents (no employee) stay visible to managers."""
+    agents = db.get_agents()
+    visible = _visible_employee_ids(user)
+    if visible is None:
+        return agents
+    return [a for a in agents if not a.get("employeeId") or a["employeeId"] in visible]
 
 
 # ── Server start time ─────────────────────────────────────────────────
@@ -103,8 +127,9 @@ threading.Thread(target=_health_worker, daemon=True).start()
 
 
 @router.get("/api/v1/monitor/system-status")
-def get_system_status():
+def get_system_status(authorization: str = Header(default="")):
     """Service health for all platform components."""
+    require_role(authorization, roles=_MONITOR_ROLES)
     if not _system_status_cache["data"]:
         _check_services()
     return _system_status_cache["data"]
@@ -115,8 +140,9 @@ def get_system_status():
 # =========================================================================
 
 @router.get("/api/v1/monitor/action-items")
-def get_action_items():
+def get_action_items(authorization: str = Header(default="")):
     """Aggregated pending items across all modules."""
+    require_role(authorization, roles=_MONITOR_ROLES)
     entries = db.get_audit_entries(limit=200)
     now = datetime.now(timezone.utc)
     day_ago = (now - timedelta(hours=24)).isoformat()
@@ -168,8 +194,9 @@ def get_action_items():
 
 @router.get("/api/v1/monitor/sessions")
 def get_sessions(authorization: str = Header(default="")):
-    """Sessions from DynamoDB only. Status from lastActive timestamp."""
-    user = _get_current_user(authorization)
+    """Sessions from DynamoDB only. Status from lastActive timestamp.
+    Employees get their own sessions, managers their department tree, admins all."""
+    user = require_auth(authorization)
     db_sessions = db.get_sessions()
     employees = db.get_employees()
     agents_list = db.get_agents()
@@ -217,11 +244,9 @@ def get_sessions(authorization: str = Header(default="")):
     status_order = {"active": 0, "idle": 1, "completed": 2}
     enriched.sort(key=lambda s: (status_order.get(s.get("status", "completed"), 3), -(s.get("turns", 0))))
 
-    if user and user.role == "manager":
-        scope = get_dept_scope(user)
-        if scope is not None:
-            emp_ids = {e["id"] for e in employees if e.get("departmentId") in scope}
-            enriched = [s for s in enriched if s.get("employeeId") in emp_ids]
+    visible = _visible_employee_ids(user)
+    if visible is not None:
+        enriched = [s for s in enriched if s.get("employeeId") in visible]
     return enriched
 
 
@@ -326,8 +351,10 @@ def admin_send_message(session_id: str, body: dict, authorization: str = Header(
 @router.get("/api/v1/monitor/sessions/{session_id}/takeover")
 def get_takeover_status(session_id: str, authorization: str = Header(default="")):
     """Check if a session is in takeover mode (DynamoDB)."""
-    require_auth(authorization)
+    user = require_role(authorization, roles=_MONITOR_ROLES)
     session = db.get_session(session_id)
+    if session:
+        _require_session_access(user, session)
     if not session or not session.get("takeover"):
         return {"active": False, "sessionId": session_id}
     expires = session.get("takeoverExpiresAt", "")
@@ -348,11 +375,13 @@ def get_takeover_status(session_id: str, authorization: str = Header(default="")
 
 @router.get("/api/v1/monitor/sessions/{session_id}")
 def get_session_detail(session_id: str, authorization: str = Header(default="")):
-    """Session detail with real quality metrics."""
-    require_auth(authorization)
+    """Session detail with real quality metrics.
+    Same access rule as the session list: own, department tree, or all."""
+    user = require_auth(authorization)
     session = db.get_session(session_id)
     if not session:
         raise HTTPException(404, "Session not found")
+    _require_session_access(user, session)
 
     conv_records = db.get_session_conversation(session_id)
     conv = []
@@ -431,9 +460,15 @@ _EVENT_CATEGORIES = {
 
 
 @router.get("/api/v1/monitor/events")
-def get_event_stream(minutes: int = 60, limit: int = 50):
+def get_event_stream(minutes: int = 60, limit: int = 50, authorization: str = Header(default="")):
     """Unified event stream from DynamoDB AUDIT#."""
+    user = require_role(authorization, roles=_MONITOR_ROLES)
     entries = db.get_audit_entries(limit=max(limit, 200))
+    visible = _visible_employee_ids(user)
+    if visible is not None:
+        # Managers: same scope as GET /api/v1/audit/entries
+        visible |= {"system", "Auto-Provision"}
+        entries = [e for e in entries if e.get("actorId") in visible]
     cutoff = (datetime.now(timezone.utc) - timedelta(minutes=minutes)).isoformat()
     events = [e for e in entries if e.get("timestamp", "") >= cutoff]
     for e in events:
@@ -452,9 +487,10 @@ def get_event_stream(minutes: int = 60, limit: int = 50):
 # =========================================================================
 
 @router.get("/api/v1/monitor/agent-activity")
-def get_agent_activity():
+def get_agent_activity(authorization: str = Header(default="")):
     """Agent activity from DynamoDB AGENT#.lastInvocationAt."""
-    agents = db.get_agents()
+    user = require_role(authorization, roles=_MONITOR_ROLES)
+    agents = _visible_agents(user)
     now = datetime.now(timezone.utc)
     active, idle, offline = [], [], []
     for a in agents:
@@ -488,8 +524,9 @@ def get_agent_activity():
 # =========================================================================
 
 @router.get("/api/v1/monitor/alerts")
-def get_alert_rules():
+def get_alert_rules(authorization: str = Header(default="")):
     """Alert rules backed by real data only."""
+    require_role(authorization, roles=_MONITOR_ROLES)
     entries = db.get_audit_entries(limit=200)
     agents = db.get_agents()
     employees = db.get_employees()
@@ -550,9 +587,10 @@ def get_alert_rules():
 # =========================================================================
 
 @router.get("/api/v1/monitor/health")
-def get_monitor_health():
+def get_monitor_health(authorization: str = Header(default="")):
     """Agent health metrics from DynamoDB."""
-    agents = db.get_agents()
+    user = require_role(authorization, roles=_MONITOR_ROLES)
+    agents = _visible_agents(user)
     employees = db.get_employees()
     usage_map = _get_agent_usage_recent()
 
@@ -631,6 +669,6 @@ def refresh_all_agents(authorization: str = Header(default="")):
 # =========================================================================
 
 @router.get("/api/v1/monitor/runtime-events")
-def get_runtime_events_compat(minutes: int = 60):
+def get_runtime_events_compat(minutes: int = 60, authorization: str = Header(default="")):
     """Backward compat: old frontend calls this. Redirects to event stream."""
-    return get_event_stream(minutes=minutes)
+    return get_event_stream(minutes=minutes, limit=50, authorization=authorization)
