@@ -10,6 +10,8 @@
 [![AWS](https://img.shields.io/badge/AWS-Bedrock-orange.svg)](https://aws.amazon.com/bedrock/)
 [![CloudFormation](https://img.shields.io/badge/IaC-CloudFormation-blue.svg)](https://aws.amazon.com/cloudformation/)
 
+> **说明（2026-12-30）：** 企业管理控制台及其多租户平台（原 `enterprise/` 目录）已从本示例中移除，不再维护，也不再提供支持。本仓库现在只包含单用户部署模板（EC2、macOS、AWS 中国区）和 EKS Terraform 部署。如果你用更早的提交部署过该控制台，请停止使用，或确保它不暴露在有不可信用户的网络上，因为它不会再收到任何修复。[详情](#企业管理控制台已移除)
+
 ## 为什么做这个项目
 
 [OpenClaw](https://github.com/openclaw/openclaw) 是增长最快的开源 AI 助手 — 运行在你自己的基础设施上，连接消息应用，能真正执行任务：管理邮件、浏览网页、运行命令、定时提醒。
@@ -273,25 +275,11 @@ WhatsApp 和 Telegram 支持语音消息 — OpenClaw 会转录并回复。
 
 适合大多数用户。固定成本，完全控制，24/7 可用。
 
-### 多租户平台（AgentCore Runtime）— [README_ENTERPRISE.md](README_ENTERPRISE.md)
+### 企业管理控制台（已移除）
 
-> ⚠️ 开发中 — 目标 2026 年 6 月 v1.0。[路线图 →](ROADMAP.md)
+企业管理控制台及其多租户平台（AgentCore Runtime、管理控制台、员工门户）已于 2026-12-30 从本示例中移除，不再维护，也不再提供支持。本仓库不再包含它们的代码、部署脚本和文档。
 
-将 OpenClaw 从单用户工具变成企业平台：每位员工一个 AI 助手，每个团队一个 AI 助手，每个部门一个 AI 助手 — 边界清晰，能力共享，集中治理。
-
-| 能力 | 实现方式 |
-|------|---------|
-| 租户隔离 | 每用户独立 Firecracker microVM（AgentCore Runtime） |
-| 统一模型访问 | 一个 Bedrock 账户，按租户计量（约 $1-2/人/月） |
-| 共享 Skills + SaaS 密钥打包 | 安装一次，按租户授权，凭证不暴露 |
-| 定制化权限规则 | SSM 存储，热更新，Plan A + E 双层防御 |
-| 受控信息共享 | 跨租户数据策略，审计，显式授权 |
-| 人工审批流程 | Auth Agent → 管理员消息通知 → 批准/拒绝 |
-| 弹性计算 | 自动扩展 microVM，按需突发，按使用付费 |
-
-**本地 Demo**：`python3 demo/console.py` → 打开 http://localhost:8099 查看管理控制台
-
-**[→ 多租户完整文档 (EN)](README_ENTERPRISE.md)** · **[→ 多租户完整文档 (中文)](README_ENTERPRISE_CN.md)** · **[→ 路线图](ROADMAP.md)**
+如果你用更早的提交部署过该控制台，请停止使用，或确保它不暴露在有不可信用户的网络上。它不会再收到任何修复，包括安全修复。
 
 ### EKS (Kubernetes) — 容器原生部署
 
@@ -379,16 +367,13 @@ openclaw gateway status
 
 ## 贡献
 
-我们正在开放构建企业级 OpenClaw 平台 — 从单用户部署到多租户 SaaS。无论你是企业架构师、技能开发者、安全研究员，还是想要更好 AI 助手的用户，都欢迎参与。
+欢迎参与。当前最需要帮助的方向：
+- 模板修复，以及在更多区域的测试
+- 新的 Bedrock 模型和 OpenClaw 版本更新
+- Skills
+- 文档和故障排查记录
 
-当前最需要帮助的方向：
-- 端到端多租户集成测试
-- 带 SaaS 凭证打包的 Skills（Jira、Salesforce、SAP）
-- Agent 间编排协议
-- 成本对比测试（AgentCore vs EC2）
-- 安全审计和渗透测试
-
-**[→ 路线图](ROADMAP.md)** · **[→ 贡献指南](CONTRIBUTING.md)** · **[→ GitHub Issues](https://github.com/aws-samples/sample-OpenClaw-on-AWS-with-Bedrock/issues)**
+**[→ 贡献指南](CONTRIBUTING.md)** · **[→ GitHub Issues](https://github.com/aws-samples/sample-OpenClaw-on-AWS-with-Bedrock/issues)**
 
 ## 资源
 

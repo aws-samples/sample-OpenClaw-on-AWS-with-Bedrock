@@ -1,4 +1,4 @@
-# Workshop profile: ARM64 Graviton, no Firecracker, with admin console
+# Workshop profile: ARM64 Graviton, no Firecracker
 # Usage: ./scripts/install.sh workshop
 name              = "openclaw-workshop"
 architecture      = "arm64"

@@ -10,6 +10,8 @@ English | [简体中文](README_CN.md)
 [![Amazon Bedrock](https://img.shields.io/badge/Powered_by-Amazon_Bedrock-FF9900?style=for-the-badge&logo=amazonaws&logoColor=white)](https://aws.amazon.com/bedrock/)
 [![CloudFormation](https://img.shields.io/badge/IaC-CloudFormation-232F3E?style=for-the-badge&logo=amazonaws&logoColor=white)](https://aws.amazon.com/cloudformation/)
 
+> **Notice (2026-12-30):** The enterprise admin console and the multi-tenant platform built around it (formerly under `enterprise/`) were removed from this sample. They are no longer maintained or supported. This repository now covers the single-user deployment templates (EC2, macOS, AWS China) and the EKS Terraform only. If you deployed the console from an earlier commit, stop using it, or keep it off any network with untrusted users, because it receives no further fixes. [Details](#enterprise-admin-console-removed)
+
 ## Why This Exists
 
 [OpenClaw](https://github.com/openclaw/openclaw) is the fastest-growing open-source AI assistant — it runs on your hardware, connects to your messaging apps, and actually does things: manages email, browses the web, runs commands, schedules tasks.
@@ -333,82 +335,11 @@ Switch models with one CloudFormation parameter — no code changes:
 
 Best for most users. Fixed cost, full control, 24/7 availability.
 
-### Multi-Tenant Platform (AgentCore Runtime) — [README_ENTERPRISE.md](README_ENTERPRISE.md)
+### Enterprise Admin Console (Removed)
 
-> ✅ **E2E verified** — Full pipeline running: IM → Gateway → Bedrock H2 Proxy → Tenant Router → AgentCore Firecracker microVM → OpenClaw CLI → Bedrock → response. [Demo Guide →](demo/README.md)
+The enterprise admin console and its multi-tenant platform (AgentCore Runtime, admin console, employee portal) were removed from this sample on 2026-12-30. They are no longer maintained or supported, and this repository no longer contains their code, deployment scripts or documentation.
 
-Turn OpenClaw from a single-user tool into an enterprise platform: every employee gets an isolated AI assistant in a Firecracker microVM, with shared skills, centralized governance, and per-tenant permissions. Zero changes to OpenClaw code.
-
-```
-Telegram/WhatsApp message
-  → OpenClaw Gateway (IM channels, Web UI)
-  → Bedrock H2 Proxy (intercepts AWS SDK HTTP/2 calls)
-  → Tenant Router (derives tenant_id per employee)
-  → AgentCore Runtime (Firecracker microVM, per-tenant isolation)
-  → OpenClaw CLI → Bedrock Nova 2 Lite
-  → Response returns to employee's IM
-```
-
-| What you get | How | Status |
-|---|---|---|
-| Tenant isolation | Firecracker microVM per user (AgentCore Runtime) | ✅ Verified |
-| Shared model access | One Bedrock account, per-tenant metering (~$1-2/person/month) | ✅ Verified |
-| Per-tenant permission profiles | SSM-based rules, Plan A (prompt injection) + Plan E (audit) | ✅ Verified |
-| IM channel management | Same setup as single-user (WhatsApp/Telegram/Discord) | ✅ Verified |
-| Zero OpenClaw code changes | All management via external layers (proxy, router, entrypoint) | ✅ Verified |
-| Shared skills with bundled SaaS keys | Install once, authorize per tenant | 🔜 Next |
-| Human approval workflow | Auth Agent → admin notification → approve/reject | 🔜 Next |
-| Elastic compute | Auto-scaling microVMs, burst capacity, pay-per-use | ✅ Verified |
-
-| Metric | Value |
-|--------|-------|
-| Cold start (user-perceived) | ~3s (fast-path direct Bedrock) |
-| Cold start (real microVM) | ~22-25s (background, user doesn't wait) |
-| Warm request | ~5-10s |
-| Cost for 50 users | ~$65-110/month (~$1.30-2.20/person) |
-| vs ChatGPT Plus (50 users) | $1,000/month |
-
-**[→ Full Multi-Tenant Guide](README_ENTERPRISE.md)** · **[→ Roadmap](ROADMAP.md)**
-
-### 🏢 Enterprise Digital Workforce Platform — [enterprise/](enterprise/)
-
-> **NEW** — Turn OpenClaw into a centrally managed digital workforce for your entire organization. Each employee gets a role-specific AI agent with unique identity, permissions, memory, and knowledge — all governed by IT, without modifying a single line of OpenClaw code.
-
-Built on top of the Multi-Tenant AgentCore Runtime, the Enterprise platform adds:
-
-```
-┌─────────────────────────────────────────────────────────┐
-│  Admin Console (19 pages) + Employee Portal (5 pages)    │
-│  React + Tailwind + FastAPI + DynamoDB + S3              │
-├─────────────────────────────────────────────────────────┤
-│  Three-Layer SOUL Architecture                           │
-│  Global (IT locked) → Position (dept admin) → Personal   │
-│  Same LLM, completely different agent identities         │
-├─────────────────────────────────────────────────────────┤
-│  Enterprise Controls                                     │
-│  RBAC (admin/manager/employee) · Skill governance        │
-│  Audit trail + AI anomaly detection · Usage tracking     │
-│  Memory persistence · Knowledge base (Markdown in S3)    │
-└─────────────────────────────────────────────────────────┘
-```
-
-| Design Principle | What It Means |
-|-----------------|--------------|
-| Zero invasion | Controls OpenClaw via workspace files (SOUL.md, TOOLS.md). No fork, no patch. Upgrade OpenClaw independently. |
-| Serverless-first | Firecracker microVM per request via AgentCore. 20 agents = ~$65/mo (vs ChatGPT Team $500/mo). |
-| Security by design | No open ports, no hardcoded credentials, tenant isolation, IAM least privilege, comprehensive audit. |
-| File-first knowledge | Markdown in S3, not a vector DB. Zero infra cost, human-readable, scope-controlled. |
-
-| What's Included | Details |
-|----------------|---------|
-| 24 pages | Dashboard, Org Tree, Agents, SOUL Editor, Workspace, Skills, Knowledge, Monitor, Audit, Usage, Approvals, Settings, Playground + 5 Portal pages |
-| 35+ API endpoints | FastAPI with DynamoDB single-table design, S3 operations, JWT auth |
-| 3-role RBAC | Admin (full), Manager (department-scoped), Employee (portal only) |
-| 10 SOUL templates | SA, SDE, DevOps, QA, AE, PM, Finance, HR, CSM, Legal |
-| 26 skills | Role-filtered with `allowedRoles`/`blockedRoles` manifests |
-| Sample org | 20 employees, 20 agents, 13 departments — seed scripts included |
-
-**[→ Enterprise Platform Guide](README_ENTERPRISE.md)** · **[→ Enterprise Roadmap](enterprise/ROADMAP.md)**
+If you deployed the console from an earlier commit, stop using it, or keep it off any network with untrusted users. It receives no further fixes, including security fixes.
 
 ### EKS (Kubernetes) — For Container-Native Deployments
 
@@ -557,17 +488,13 @@ Step-by-step deployment guide: [DEPLOYMENT.md](DEPLOYMENT.md)
 
 ## Contributing
 
-We're building the enterprise OpenClaw platform in the open — from single-user deployment to multi-tenant digital workforce. Whether you're an enterprise architect, a skill developer, a security researcher, or just someone who wants a better AI assistant, there's a place for you.
+Contributions are welcome. Areas where help is most useful:
+- Template fixes, and testing in more regions
+- New Bedrock models and OpenClaw version updates
+- Skills
+- Documentation and troubleshooting notes
 
-Areas where we need help most:
-- Enterprise platform testing (RBAC, SOUL injection, permission boundaries)
-- End-to-end multi-tenant testing
-- Skills with bundled SaaS credentials (Jira, Salesforce, SAP)
-- Agent-to-agent orchestration
-- Cost benchmarking (AgentCore vs EC2)
-- Security audits and penetration testing
-
-**[→ Roadmap](ROADMAP.md)** · **[→ Contributing Guide](CONTRIBUTING.md)** · **[→ GitHub Issues](https://github.com/aws-samples/sample-OpenClaw-on-AWS-with-Bedrock/issues)**
+**[→ Contributing Guide](CONTRIBUTING.md)** · **[→ GitHub Issues](https://github.com/aws-samples/sample-OpenClaw-on-AWS-with-Bedrock/issues)**
 
 ## Resources
 
